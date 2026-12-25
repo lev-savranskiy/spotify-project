@@ -1,6 +1,11 @@
+import { existsSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
+
+// Local secrets. The adapter's dev mode does not find .dev.vars by itself,
+// but it does read declared secrets from the environment.
+if (existsSync('.dev.vars')) process.loadEnvFile('.dev.vars');
 
 export default defineConfig({
 	// Spotify rejects `localhost` redirect URIs

@@ -5,7 +5,7 @@
 	let { title, bands }: { title: string; bands: (Band | AlbumBand)[] } = $props();
 </script>
 
-<section>
+<section class="island">
 	<h2>{title} <small>{bands.length}</small></h2>
 	<ul>
 		{#each bands as band (band.id)}
@@ -20,6 +20,10 @@
 </section>
 
 <style>
+	h2 {
+		margin-top: 0;
+	}
+
 	ul {
 		padding: 0;
 		list-style: none;

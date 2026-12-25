@@ -29,14 +29,12 @@ export interface Suggestion extends Artist {
 	why?: string;
 }
 
-/** Cached per artist. Already-known bands are filtered out when the page is shown. */
-export interface Similar {
-	artist: Artist;
-	/** From ListenBrainz listening data. */
-	listeners: Suggestion[];
-	llm: Suggestion[];
-	/** LLM names that Spotify search could not find. */
-	llmDropped: number;
-	/** Sources that failed, so the page can say so. */
-	failed: ('listeners' | 'llm')[];
+/** One source's answer. Cached without the owner filter, which is applied when shown. */
+export interface Column {
+	suggestions: Suggestion[];
+	/** Names that Spotify search could not find. */
+	dropped: number;
+	failed: boolean;
 }
+
+export type Source = 'listeners' | 'llm';

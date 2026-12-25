@@ -1,10 +1,17 @@
 import { error } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
-import { ownBands, onlyNew } from '#lib/server/discover/match.ts';
-import { findSimilar, readSimilar } from '#lib/server/discover/similar.ts';
+import { onlyNew, ownBands } from '#lib/server/discover/match.ts';
+import { findColumn, findReasons, readSuggestions } from '#lib/server/discover/similar.ts';
 import { resolveTrail } from '#lib/server/discover/trail.ts';
+import { appToken, findArtist } from '#lib/server/spotify/search.ts';
 import { readLibrary } from '#lib/server/sync.ts';
+import type { Column, Library } from '#lib/types.ts';
 import type { PageServerLoad } from './$types';
+
+/** Hides the owner's bands. */
+function unknownOnly(column: Column, library: Library): Column {
+	return { ...column, suggestions: onlyNew(column.suggestions, library).slice(0, 10) };
+}
 
 // `[id]` in the folder name becomes `params.id`.
 export const load: PageServerLoad = async ({ params, url }) => {
@@ -13,27 +20,30 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	const trail =
 		library &&
 		(await resolveTrail([...from, params.id], ownBands(library), (id) =>
-			readSimilar(env.STORE, id)
+			readSuggestions(env.STORE, id)
 		));
 	if (!library || !trail) error(404, 'Start from one of the bands on the home page.');
+	const band = trail[trail.length - 1];
 
-	const similar = await findSimilar(trail[trail.length - 1], {
-		store: env.STORE,
-		ai: env.AI,
-		clientId: env.SPOTIFY_CLIENT_ID,
-		clientSecret: env.SPOTIFY_CLIENT_SECRET
-	}).catch((cause: unknown) => {
-		console.error(cause);
-		error(503, 'Spotify search is unavailable. Check SPOTIFY_CLIENT_SECRET.');
-	});
-	const listeners = onlyNew(similar.listeners, library).slice(0, 10);
-	const llm = onlyNew(similar.llm, library);
+	const token = await appToken(env.STORE, env.SPOTIFY_CLIENT_ID, env.SPOTIFY_CLIENT_SECRET).catch(
+		(cause: unknown) => {
+			console.error(cause);
+			error(503, 'Spotify search is unavailable. Check SPOTIFY_CLIENT_SECRET.');
+		}
+	);
+	const services = { store: env.STORE, ai: env.AI, token };
+	const self = await findArtist(band.name, token).catch(() => null);
 
-	const all = [...listeners, ...llm];
-	const surprise =
-		url.searchParams.has('surprise') && all.length
-			? all[Math.floor(Math.random() * all.length)]
-			: null;
+	// Not awaited: SvelteKit sends the page now and streams each promise when it resolves.
+	const listeners = findColumn('listeners', band, services).then((c) => unknownOnly(c, library));
+	const llm = findColumn('llm', band, services).then((c) => unknownOnly(c, library));
 
-	return { artist: similar.artist, trail, listeners, llm, surprise, similar };
+	return {
+		artist: { ...band, image: self?.id === band.id ? self.image : undefined },
+		trail,
+		surprise: url.searchParams.has('surprise'),
+		listeners,
+		llm,
+		reasons: listeners.then((column) => findReasons(band, column.suggestions, services))
+	};
 };

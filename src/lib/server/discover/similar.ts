@@ -1,7 +1,10 @@
-/** Asks both sources, checks every name on Spotify and caches the result. */
-import type { Band, Similar, Suggestion } from '#lib/types.ts';
-import { appToken, findArtist } from '../spotify/search';
+/**
+ * Each source is fetched, checked on Spotify and cached on its own,
+ * so the page can show whichever answers first.
+ */
+import type { Band, Column, Source, Suggestion } from '#lib/types.ts';
 import { normalize } from '../spotify/known';
+import { findArtist } from '../spotify/search';
 import { listenersSimilar, type Candidate } from './listenbrainz';
 import { llmReasons, llmSimilar } from './llm';
 
@@ -10,12 +13,21 @@ const WEEK = 60 * 60 * 24 * 7;
 export interface Services {
 	store: KVNamespace;
 	ai: Ai;
-	clientId: string;
-	clientSecret: string;
+	/** Spotify app token */
+	token: string;
 }
 
-export function readSimilar(store: KVNamespace, id: string): Promise<Similar | null> {
-	return store.get<Similar>(`similar:${id}`, 'json');
+async function readColumn(store: KVNamespace, source: Source, id: string): Promise<Column | null> {
+	return store.get<Column>(`similar:${source}:${id}`, 'json');
+}
+
+/** Everything already suggested for an artist, by either source. */
+export async function readSuggestions(store: KVNamespace, id: string): Promise<Suggestion[]> {
+	const columns = await Promise.all([
+		readColumn(store, 'listeners', id),
+		readColumn(store, 'llm', id)
+	]);
+	return columns.flatMap((column) => column?.suggestions ?? []);
 }
 
 /** Looks names up a few at a time, to stay clear of Spotify's rate limit. */
@@ -33,45 +45,50 @@ async function verify(candidates: Candidate[], token: string): Promise<Suggestio
 	return found;
 }
 
-export async function findSimilar(band: Band, services: Services): Promise<Similar> {
-	const cached = await readSimilar(services.store, band.id);
-	if (cached) return cached;
+/** Never rejects: a failure is something the page shows. */
+export async function findColumn(source: Source, band: Band, services: Services): Promise<Column> {
+	const { store, ai, token } = services;
+	try {
+		const cached = await readColumn(store, source, band.id);
+		if (cached) return cached;
 
-	const { ai, store } = services;
-	const token = await appToken(store, services.clientId, services.clientSecret);
-	const failed: Similar['failed'] = [];
-	const failure = (source: 'listeners' | 'llm') => (cause: unknown) => {
+		const candidates =
+			source === 'llm' ? await llmSimilar(ai, band.name) : await listenersSimilar(band.name);
+		const suggestions = await verify(candidates, token);
+		const column = { suggestions, dropped: candidates.length - suggestions.length, failed: false };
+		await store.put(`similar:${source}:${band.id}`, JSON.stringify(column), {
+			expirationTtl: WEEK
+		});
+		return column;
+	} catch (cause) {
 		console.error(source, cause);
-		failed.push(source);
-		return [] as Candidate[];
-	};
-	const [fromListeners, fromLlm] = await Promise.all([
-		listenersSimilar(band.name).catch(failure('listeners')),
-		llmSimilar(ai, band.name).catch(failure('llm'))
-	]);
-
-	let listeners = await verify(fromListeners, token);
-	if (listeners.length) {
-		const names = listeners.map((s) => s.name);
-		// explanations are a bonus: the list still shows without them
-		const reasons = await llmReasons(ai, band.name, names).catch(() => []);
-		const why = new Map(reasons.map((r) => [normalize(r.name), r.why]));
-		listeners = listeners.map((s) => ({ ...s, why: why.get(normalize(s.name)) }));
+		return { suggestions: [], dropped: 0, failed: true };
 	}
-	const llm = await verify(fromLlm, token);
+}
 
-	const self = await findArtist(band.name, token);
-	const similar: Similar = {
-		artist: { ...band, image: self?.id === band.id ? self.image : undefined },
-		listeners,
-		llm,
-		llmDropped: fromLlm.length - llm.length,
-		failed
-	};
-	// saved even when a source failed, because following a suggestion reads it back;
-	// the short lifetime means the failed source is soon tried again
-	await store.put(`similar:${band.id}`, JSON.stringify(similar), {
-		expirationTtl: failed.length ? 300 : WEEK
-	});
-	return similar;
+/** The LLM's sentence for each artist, by ID. Arrives after the list it explains. */
+export async function findReasons(
+	band: Band,
+	suggestions: Suggestion[],
+	{ store, ai }: Services
+): Promise<Record<string, string>> {
+	if (!suggestions.length) return {};
+	try {
+		const key = `why:${band.id}`;
+		const cached = await store.get<Record<string, string>>(key, 'json');
+		if (cached) return cached;
+
+		const names = suggestions.map((s) => s.name);
+		const answers = await llmReasons(ai, band.name, names);
+		const reasons: Record<string, string> = {};
+		for (const { id, name } of suggestions) {
+			const why = answers.find((a) => normalize(a.name) === normalize(name))?.why;
+			if (why) reasons[id] = why;
+		}
+		await store.put(key, JSON.stringify(reasons), { expirationTtl: WEEK });
+		return reasons;
+	} catch (cause) {
+		console.error('reasons', cause);
+		return {};
+	}
 }

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Library, Similar } from '#lib/types.ts';
+import type { Library } from '#lib/types.ts';
 import { findArtist } from '../spotify/search';
 import { listenersSimilar } from './listenbrainz';
 import { parseArtists } from './llm';
 import { onlyNew } from './match';
+import { findColumn } from './similar';
 import { resolveTrail } from './trail';
 
 const band = (id: string, name: string) => ({ id, name, url: `https://example.test/${id}` });
@@ -77,23 +78,28 @@ describe('listenersSimilar', () => {
 });
 
 describe('resolveTrail', () => {
-	const similar: Similar = {
-		artist: band('1', 'Muse'),
-		listeners: [band('3', 'Blur')],
-		llm: [],
-		llmDropped: 0,
-		failed: []
-	};
-	const similarOf = (id: string) => Promise.resolve(id === '1' ? similar : null);
+	const suggestionsFor = (id: string) => Promise.resolve(id === '1' ? [band('3', 'Blur')] : []);
 
 	it('follows suggestions that started at an own band', async () => {
-		const trail = await resolveTrail(['1', '3'], library.followed, similarOf);
+		const trail = await resolveTrail(['1', '3'], library.followed, suggestionsFor);
 
 		expect(trail?.map((b) => b.name)).toEqual(['Muse', 'Blur']);
 	});
 
 	it('refuses any other artist', async () => {
-		expect(await resolveTrail(['3'], library.followed, similarOf)).toBeNull();
-		expect(await resolveTrail(['1', '7'], library.followed, similarOf)).toBeNull();
+		expect(await resolveTrail(['3'], library.followed, suggestionsFor)).toBeNull();
+		expect(await resolveTrail(['1', '7'], library.followed, suggestionsFor)).toBeNull();
+	});
+});
+
+describe('findColumn', () => {
+	it('reports a failing source instead of rejecting', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const store = { get: () => Promise.resolve(null) } as unknown as KVNamespace;
+		const ai = { run: () => Promise.reject(new Error('quota')) } as unknown as Ai;
+
+		const column = await findColumn('llm', band('1', 'Muse'), { store, ai, token: 't' });
+
+		expect(column).toEqual({ suggestions: [], dropped: 0, failed: true });
 	});
 });

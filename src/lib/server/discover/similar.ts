@@ -7,6 +7,7 @@ import { normalize } from '../spotify/known';
 import { findArtist } from '../spotify/search';
 import { listenersSimilar, type Candidate } from './listenbrainz';
 import { llmReasons, llmSimilar } from './llm';
+import type { ArtistInfo } from './musicbrainz';
 
 /** Visitors can ask about any band, so new lookups are capped to stay within free allowances. */
 export const DAILY_LOOKUPS = 200;
@@ -25,10 +26,15 @@ export interface Services {
 	ai: Ai;
 	/** Spotify app token */
 	token: string;
+	/** MusicBrainz's facts about the page's artist, fetched once for both columns. */
+	about: () => Promise<ArtistInfo | null>;
 }
 
+// the version changes when the question does, which leaves older answers behind
+const columnKey = (source: Source, id: string) => `similar:${source}:v2:${id}`;
+
 async function readColumn(store: KVNamespace, source: Source, id: string): Promise<Column | null> {
-	return store.get<Column>(`similar:${source}:${id}`, 'json');
+	return store.get<Column>(columnKey(source, id), 'json');
 }
 
 /** Everything already suggested for an artist, by either source. */
@@ -57,7 +63,7 @@ async function verify(candidates: Candidate[], token: string): Promise<Suggestio
 
 /** Never rejects: a failure is something the page shows. */
 export async function findColumn(source: Source, band: Band, services: Services): Promise<Column> {
-	const { store, ai, token } = services;
+	const { store, ai, token, about } = services;
 	try {
 		const cached = await readColumn(store, source, band.id);
 		if (cached) return cached;
@@ -65,11 +71,18 @@ export async function findColumn(source: Source, band: Band, services: Services)
 			return { suggestions: [], dropped: 0, failed: true, limited: true };
 		}
 
-		const candidates =
-			source === 'llm' ? await llmSimilar(ai, band.name) : await listenersSimilar(band.name);
+		const info = await about();
+		let candidates: Candidate[] = [];
+		if (source === 'llm') candidates = await llmSimilar(ai, store, band.name, info);
+		else if (info) candidates = await listenersSimilar(info.id);
 		const suggestions = await verify(candidates, token);
 		const column = { suggestions, dropped: candidates.length - suggestions.length, failed: false };
-		await store.put(`similar:${source}:${band.id}`, JSON.stringify(column));
+		// an empty answer is checked again later, because listening data grows
+		await store.put(
+			columnKey(source, band.id),
+			JSON.stringify(column),
+			suggestions.length ? undefined : { expirationTtl: 60 * 60 * 24 * 7 }
+		);
 		return column;
 	} catch (cause) {
 		console.error(source, cause);
@@ -81,16 +94,16 @@ export async function findColumn(source: Source, band: Band, services: Services)
 export async function findReasons(
 	band: Band,
 	suggestions: Suggestion[],
-	{ store, ai }: Services
+	{ store, ai, about }: Services
 ): Promise<Record<string, string>> {
 	if (!suggestions.length) return {};
 	try {
-		const key = `why:${band.id}`;
+		const key = `why:v3:${band.id}`;
 		const cached = await store.get<Record<string, string>>(key, 'json');
 		if (cached) return cached;
 
 		const names = suggestions.map((s) => s.name);
-		const answers = await llmReasons(ai, band.name, names);
+		const answers = await llmReasons(ai, store, band.name, await about().catch(() => null), names);
 		const reasons: Record<string, string> = {};
 		for (const { id, name } of suggestions) {
 			const why = answers.find((a) => normalize(a.name) === normalize(name))?.why;

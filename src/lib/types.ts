@@ -37,6 +37,8 @@ export interface Column {
 	/** Names that Spotify search could not find. */
 	dropped: number;
 	failed: boolean;
+	/** How many were found, before any were hidden from the page. */
+	found?: number;
 	/** Today's allowance of new lookups is used up. */
 	limited?: boolean;
 }

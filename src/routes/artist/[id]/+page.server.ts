@@ -1,7 +1,9 @@
 import { error } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
+import { neuronsLeft } from '#lib/server/discover/allowance.ts';
 import { markOwned, onlyNew, ownBands } from '#lib/server/discover/match.ts';
 import { findColumn, findReasons, readSuggestions } from '#lib/server/discover/similar.ts';
+import { lookupArtist, type ArtistInfo } from '#lib/server/discover/musicbrainz.ts';
 import { resolveTrail } from '#lib/server/discover/trail.ts';
 import { appToken, findArtist } from '#lib/server/spotify/search.ts';
 import { readLibrary } from '#lib/server/sync.ts';
@@ -16,7 +18,7 @@ function shown(column: Column, library: Library, overlap: boolean): Column {
 	const suggestions = overlap
 		? markOwned(column.suggestions, library)
 		: onlyNew(column.suggestions, library);
-	return { ...column, suggestions: suggestions.slice(0, 10) };
+	return { ...column, suggestions: suggestions.slice(0, 10), found: column.suggestions.length };
 }
 
 // `[id]` in the folder name becomes `params.id`.
@@ -42,12 +44,16 @@ export const load: PageServerLoad = async ({ params, url }) => {
 			error(503, 'Spotify search is unavailable. Check SPOTIFY_CLIENT_SECRET.');
 		}
 	);
-	const services = { store: env.STORE, ai: env.AI, token };
+	let info: Promise<ArtistInfo | null> | undefined;
+	const about = () => (info ??= lookupArtist(band.name));
+	const services = { store: env.STORE, ai: env.AI, token, about };
 	const self = band.image ? null : await findArtist(band.name, token).catch(() => null);
 
 	// Not awaited: SvelteKit sends the page now and streams each promise when it resolves.
 	const listeners = findColumn('listeners', band, services).then((c) => shown(c, library, overlap));
 	const llm = findColumn('llm', band, services).then((c) => shown(c, library, overlap));
+
+	const reasons = listeners.then((column) => findReasons(band, column.suggestions, services));
 
 	return {
 		artist: { ...band, image: band.image || (self?.id === band.id ? self.image : undefined) },
@@ -58,6 +64,8 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		surprise: url.searchParams.has('surprise'),
 		listeners,
 		llm,
-		reasons: listeners.then((column) => findReasons(band, column.suggestions, services))
+		reasons,
+		// read after this page's own AI calls, so they are counted
+		neurons: Promise.all([llm, reasons]).then(() => neuronsLeft(env.STORE))
 	};
 };

@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Library } from '#lib/types.ts';
 import { findArtist } from '../spotify/search';
 import { listenersSimilar } from './listenbrainz';
-import { parseArtists } from './llm';
+import { describe as facts, parseArtists } from './llm';
 import { markOwned, onlyNew, withoutRepeats } from './match';
+import { lookupArtist } from './musicbrainz';
 import { findColumn } from './similar';
 import { resolveTrail } from './trail';
 
@@ -51,29 +52,44 @@ describe('findArtist', () => {
 	});
 });
 
-describe('listenersSimilar', () => {
-	const respond = (...bodies: unknown[]) => {
-		const fetchMock = vi.fn<typeof fetch>();
-		for (const body of bodies) fetchMock.mockResolvedValueOnce(Response.json(body));
-		vi.stubGlobal('fetch', fetchMock);
-	};
+const respond = (...bodies: unknown[]) => {
+	const fetchMock = vi.fn<typeof fetch>();
+	for (const body of bodies) fetchMock.mockResolvedValueOnce(Response.json(body));
+	vi.stubGlobal('fetch', fetchMock);
+};
 
-	it('looks up the ID, then ranks relative to the closest artist', async () => {
-		respond({ artists: [{ id: 'mbid', name: 'Muse' }] }, [
+describe('listenersSimilar', () => {
+	it('ranks relative to the closest artist', async () => {
+		respond([
 			{ name: 'Blur', score: 50 },
 			{ name: 'Pulp', score: 100 }
 		]);
 
-		expect(await listenersSimilar('Muse')).toEqual([
+		expect(await listenersSimilar('mbid')).toEqual([
 			{ name: 'Pulp', match: 1 },
 			{ name: 'Blur', match: 0.5 }
 		]);
+	});
+});
+
+describe('lookupArtist', () => {
+	it('returns the ID and the most used tags', async () => {
+		const tags = [
+			{ name: 'pop', count: 1 },
+			{ name: 'rock', count: 5 }
+		];
+		respond({ artists: [{ id: 'mbid', name: 'Muse', tags, area: { name: 'Devon' } }] });
+
+		const info = await lookupArtist('Muse');
+
+		expect(info).toEqual({ id: 'mbid', tags: ['rock', 'pop'], area: 'Devon' });
+		expect(facts(info)).toContain('genres: rock, pop; from: Devon');
 	});
 
 	it('refuses a different artist with a similar name', async () => {
 		respond({ artists: [{ id: 'mbid', name: 'Muse Tribute' }] });
 
-		await expect(listenersSimilar('Muse')).rejects.toThrow('does not know');
+		expect(await lookupArtist('Muse')).toBeNull();
 	});
 });
 
@@ -98,7 +114,12 @@ describe('findColumn', () => {
 		const store = { get: () => Promise.resolve(null) } as unknown as KVNamespace;
 		const ai = { run: () => Promise.reject(new Error('quota')) } as unknown as Ai;
 
-		const column = await findColumn('llm', band('1', 'Muse'), { store, ai, token: 't' });
+		const column = await findColumn('llm', band('1', 'Muse'), {
+			store,
+			ai,
+			token: 't',
+			about: () => Promise.resolve(null)
+		});
 
 		expect(column).toEqual({ suggestions: [], dropped: 0, failed: true });
 	});

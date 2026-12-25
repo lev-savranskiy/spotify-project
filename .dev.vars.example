@@ -3,4 +3,4 @@ OWNER_SPOTIFY_ID=
 SESSION_SECRET=
 SPOTIFY_CLIENT_SECRET=
 # Set to true after `npx cf auth login` to use Workers AI locally.
-REMOTE_AI=false
+REMOTE_AI=true

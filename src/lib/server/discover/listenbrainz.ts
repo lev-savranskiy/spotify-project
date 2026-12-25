@@ -1,9 +1,7 @@
 /**
  * Similar artists according to what ListenBrainz users play. Free, no key.
- * ListenBrainz identifies artists by MusicBrainz ID, so the name is looked up there first.
+ * ListenBrainz identifies artists by MusicBrainz ID.
  */
-import { normalize } from '../spotify/known';
-
 export interface Candidate {
 	name: string;
 	/** Similarity from 0 to 1, relative to the closest artist. */
@@ -11,33 +9,14 @@ export interface Candidate {
 	why?: string;
 }
 
+// the setting listenbrainz.org uses on its artist pages; stricter ones return far fewer artists
 const ALGORITHM =
-	'session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30';
+	'session_based_days_7500_session_300_contribution_3_threshold_10_limit_100_filter_True_skip_30';
 const HEADERS = { 'User-Agent': 'spotify-project/0.0.1' };
 
-async function findMbid(artist: string): Promise<string> {
+export async function listenersSimilar(mbid: string): Promise<Candidate[]> {
 	const query = new URLSearchParams({
-		query: `artist:"${artist.replace(/["\\]/g, '\\$&')}"`,
-		limit: '5',
-		fmt: 'json'
-	});
-	const url = `https://musicbrainz.org/ws/2/artist?${query}`;
-	let response = await fetch(url, { headers: HEADERS });
-	// MusicBrainz allows one request a second and answers 503 when busy
-	if (response.status === 503) {
-		await new Promise((done) => setTimeout(done, 1100));
-		response = await fetch(url, { headers: HEADERS });
-	}
-	if (!response.ok) throw new Error(`MusicBrainz failed: ${response.status}`);
-	const { artists } = await response.json<{ artists: { id: string; name: string }[] }>();
-	const found = artists.find((a) => normalize(a.name) === normalize(artist));
-	if (!found) throw new Error(`MusicBrainz does not know "${artist}"`);
-	return found.id;
-}
-
-export async function listenersSimilar(artist: string): Promise<Candidate[]> {
-	const query = new URLSearchParams({
-		artist_mbids: await findMbid(artist),
+		artist_mbids: mbid,
 		algorithm: ALGORITHM
 	});
 	const response = await fetch(`https://labs.api.listenbrainz.org/similar-artists/json?${query}`, {

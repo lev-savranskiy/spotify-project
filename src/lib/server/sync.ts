@@ -39,7 +39,7 @@ export async function saveLibrary(
 		.slice(0, 60)
 		.map((band) => band.name);
 	// the summary is optional: a model failure must not lose the sync
-	library.taste = await llmTaste(ai, names).catch((cause: unknown) => {
+	library.taste = await llmTaste(ai, store, names).catch((cause: unknown) => {
 		console.error(cause);
 		return undefined;
 	});

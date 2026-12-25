@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { MODEL_DOCS, MODEL_NAME } from '#lib/model.ts';
 	import Skeleton from '#lib/Skeleton.svelte';
 	import SuggestionList from '#lib/SuggestionList.svelte';
 	import type { Artist, Band, Column } from '#lib/types.ts';
@@ -16,6 +17,7 @@
 			listeners: Promise<Column>;
 			llm: Promise<Column>;
 			reasons: Promise<Record<string, string>>;
+			neurons: Promise<number>;
 		};
 	} = $props();
 
@@ -97,6 +99,7 @@
 	<div class="columns">
 		<section class="island">
 			<h2>ListenBrainz <small>real listeners</small></h2>
+			<p class="about">Open listening data: artists that people play in the same sessions.</p>
 			{#await data.listeners}
 				<Skeleton>Asking real listeners…</Skeleton>
 			{:then column}
@@ -104,6 +107,10 @@
 					<p>Today's free lookups are used up. Try again tomorrow.</p>
 				{:else if column.failed}
 					<p>ListenBrainz has nothing for this artist or is unavailable.</p>
+				{:else if column.found === 0}
+					<p>ListenBrainz has no listening data for {data.artist.name} yet.</p>
+				{:else if !column.suggestions.length}
+					<p>Everything it suggested is already in this library.</p>
 				{/if}
 				<SuggestionList
 					suggestions={column.suggestions.map((s) => ({ ...s, why: reasons[s.id] }))}
@@ -115,7 +122,18 @@
 		</section>
 
 		<section class="island">
-			<h2>LLM <small>from memory</small></h2>
+			<h2>LLM <small>{MODEL_NAME}</small></h2>
+			{#await data.neurons then left}
+				<p class="about" title="This app's own estimate. Resets at 00:00 UTC.">
+					About <strong>{left.toLocaleString('en-US')} of 10,000</strong> free neurons left today
+				</p>
+			{/await}
+			<p class="about">
+				An open-weight language model on
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
+				<a href={MODEL_DOCS} target="_blank" rel="noreferrer">Cloudflare Workers AI</a>, given the
+				artist's genre tags from MusicBrainz and answering from what it learned in training.
+			</p>
 			{#await data.llm}
 				<Skeleton>Asking the model…</Skeleton>
 			{:then column}
@@ -125,6 +143,8 @@
 					<p>The model is unavailable right now.</p>
 				{:else if column.dropped}
 					<p><small>{column.dropped} names not found on Spotify were dropped.</small></p>
+				{:else if column.found === 0}
+					<p>The model doesn't know {data.artist.name} well enough to suggest anyone.</p>
 				{/if}
 				<SuggestionList suggestions={column.suggestions} {path} {keep} {agreed} />
 			{/await}
@@ -163,6 +183,11 @@
 	h2 small {
 		color: #666;
 		font-weight: normal;
+	}
+
+	.about {
+		color: #666;
+		font-size: 0.85rem;
 	}
 
 	.columns {

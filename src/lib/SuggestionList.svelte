@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { Suggestion } from '#lib/types.ts';
+	import { withoutName } from '#lib/why.ts';
 
 	let {
 		suggestions,
@@ -36,7 +37,7 @@
 				{/if}
 				{#if artist.match !== undefined}<small>match {Math.round(artist.match * 100)}%</small>{/if}
 				{#if agreed.has(artist.id)}<small>in both</small>{/if}
-				{#if artist.why}<p>{artist.why}</p>{/if}
+				{#if artist.why}<p>{withoutName(artist.why, artist.name)}</p>{/if}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
 				<a class="spotify" href={artist.url} target="_blank" rel="noreferrer">Open in Spotify</a>
 			</div>

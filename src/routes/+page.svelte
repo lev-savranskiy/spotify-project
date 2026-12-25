@@ -14,8 +14,18 @@
 <main>
 	<h1>Lev's Spotify taste</h1>
 	<p class="island">
-		This library belongs to <strong>Lev Savranskiy's Spotify account</strong>. Spotify's terms only
-		let a few approved accounts log in to an app like this, so you can't connect your own.
+		This library belongs to <strong>
+			Lev Savranskiy's
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
+			<a
+				href="https://open.spotify.com/user/314iuv46eh5euowp343zmfvbqe74"
+				target="_blank"
+				rel="noreferrer"
+			>
+				Spotify account
+			</a>
+		</strong>. Spotify's terms only let a few approved accounts log in to an app like this, so you
+		can't connect your own.
 	</p>
 
 	<!-- a full page load: /search answers with a redirect -->

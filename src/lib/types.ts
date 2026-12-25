@@ -38,3 +38,10 @@ export interface Column {
 }
 
 export type Source = 'listeners' | 'llm';
+
+export type LibraryKind = 'followed' | 'albums';
+
+export interface LibraryPage {
+	bands: Band[];
+	next: string | null;
+}

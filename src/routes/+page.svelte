@@ -1,11 +1,27 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import BandList from '#lib/BandList.svelte';
+	import { syncAll } from '#lib/collect.ts';
 	import type { PageProps } from './$types';
 
-	let { data, form }: PageProps = $props();
+	let { data }: PageProps = $props();
 	let syncing = $state(false);
+	let progress = $state('');
+	let failure = $state('');
+
+	async function sync() {
+		syncing = true;
+		failure = '';
+		try {
+			await syncAll((message) => (progress = message));
+			await refreshAll();
+		} catch (cause) {
+			failure = cause instanceof Error ? cause.message : 'Sync failed.';
+		}
+		syncing = false;
+		progress = '';
+	}
 </script>
 
 <svelte:head>
@@ -17,20 +33,13 @@
 	<p>The bands I follow and the ones whose albums I saved. Data from Spotify.</p>
 
 	{#if data.isOwner}
-		<form
-			method="POST"
-			action="?/sync"
-			{@attach enhance(() => {
-				syncing = true;
-				return async ({ update }) => {
-					await update();
-					syncing = false;
-				};
-			})}
-		>
-			<button disabled={syncing}>{syncing ? 'Syncing…' : 'Sync with Spotify'}</button>
-		</form>
-		{#if form?.message}<p role="alert">{form.message}</p>{/if}
+		<p>
+			<button onclick={sync} disabled={syncing}>
+				{syncing ? 'Syncing…' : 'Sync with Spotify'}
+			</button>
+			<small role="status">{progress}</small>
+		</p>
+		{#if failure}<p role="alert">{failure}</p>{/if}
 	{/if}
 
 	{#if data.library}

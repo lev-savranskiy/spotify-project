@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchAlbumBands, fetchFollowed } from './library';
+import { fetchPage } from './library';
 
 const artist = (id: string, name: string) => ({
 	id,
@@ -7,50 +7,60 @@ const artist = (id: string, name: string) => ({
 	external_urls: { spotify: `https://open.spotify.com/artist/${id}` }
 });
 
-function respondWith(...pages: unknown[]) {
+function respond(...responses: Response[]) {
 	const fetchMock = vi.fn<typeof fetch>();
-	for (const page of pages) fetchMock.mockResolvedValueOnce(Response.json(page));
+	for (const response of responses) fetchMock.mockResolvedValueOnce(response);
 	vi.stubGlobal('fetch', fetchMock);
 	return fetchMock;
 }
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('fetchFollowed', () => {
-	it('reads every page and sorts by name', async () => {
-		const fetchMock = respondWith(
-			{ artists: { items: [artist('2', 'Muse')], next: 'https://api.spotify.com/v1/next' } },
-			{ artists: { items: [artist('1', 'Air')], next: null } }
+describe('fetchPage', () => {
+	it('reads one page of followed artists', async () => {
+		const next = 'https://api.spotify.com/v1/me/following?after=1';
+		const fetchMock = respond(Response.json({ artists: { items: [artist('1', 'Air')], next } }));
+
+		const page = await fetchPage('followed', 'token');
+
+		expect(page.bands.map((band) => band.name)).toEqual(['Air']);
+		expect(page.next).toBe(next);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it('lists a band once for each saved album', async () => {
+		respond(
+			Response.json({
+				items: [
+					{ album: { artists: [artist('1', 'Air')] } },
+					{ album: { artists: [artist('1', 'Air'), artist('2', 'Muse')] } }
+				],
+				next: null
+			})
 		);
 
-		const bands = await fetchFollowed('token');
+		const page = await fetchPage('albums', 'token');
 
-		expect(bands.map((band) => band.name)).toEqual(['Air', 'Muse']);
+		expect(page.bands.map((band) => band.name)).toEqual(['Air', 'Air', 'Muse']);
+	});
+
+	it('waits and retries when Spotify asks to slow down', async () => {
+		const fetchMock = respond(
+			new Response('', { status: 429, headers: { 'Retry-After': '0.01' } }),
+			Response.json({ items: [], next: null })
+		);
+
+		await fetchPage('albums', 'token');
+
 		expect(fetchMock).toHaveBeenCalledTimes(2);
 	});
-});
 
-describe('fetchAlbumBands', () => {
-	it('lists each band once with its number of saved albums', async () => {
-		respondWith({
-			items: [
-				{ album: { artists: [artist('1', 'Air')] } },
-				{ album: { artists: [artist('1', 'Air'), artist('2', 'Muse')] } }
-			],
-			next: null
-		});
+	it('never sends the token anywhere but Spotify', async () => {
+		const fetchMock = respond();
 
-		const bands = await fetchAlbumBands('token');
-
-		expect(bands.map((band) => [band.name, band.albums])).toEqual([
-			['Air', 2],
-			['Muse', 1]
-		]);
-	});
-
-	it('fails loudly when Spotify refuses', async () => {
-		vi.stubGlobal('fetch', () => Promise.resolve(new Response('', { status: 403 })));
-
-		await expect(fetchAlbumBands('token')).rejects.toThrow('403 /v1/me/albums');
+		await expect(fetchPage('albums', 'token', 'https://example.test/me/')).rejects.toThrow(
+			'Unexpected page URL'
+		);
+		expect(fetchMock).not.toHaveBeenCalled();
 	});
 });

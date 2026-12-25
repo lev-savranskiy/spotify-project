@@ -3,12 +3,16 @@
 	import type { AlbumBand, Band } from '#lib/types.ts';
 
 	let { title, bands }: { title: string; bands: (Band | AlbumBand)[] } = $props();
+
+	// rendering thousands of rows on the server would exceed the CPU limit
+	const PREVIEW = 100;
+	let showAll = $state(false);
 </script>
 
 <section class="island">
 	<h2>{title} <small>{bands.length}</small></h2>
 	<ul>
-		{#each bands as band (band.id)}
+		{#each showAll ? bands : bands.slice(0, PREVIEW) as band (band.id)}
 			<li>
 				<a href={resolve('/artist/[id]', { id: band.id })}>{band.name}</a>
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
@@ -17,6 +21,9 @@
 			</li>
 		{/each}
 	</ul>
+	{#if !showAll && bands.length > PREVIEW}
+		<button onclick={() => (showAll = true)}>Show all {bands.length}</button>
+	{/if}
 </section>
 
 <style>

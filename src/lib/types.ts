@@ -2,6 +2,8 @@ export interface Band {
 	id: string;
 	name: string;
 	url: string;
+	/** Added once by the picture script; empty if Spotify has none. */
+	image?: string;
 }
 
 export interface AlbumBand extends Band {
@@ -18,15 +20,15 @@ export interface Library {
 	taste?: string;
 }
 
-export interface Artist extends Band {
-	image?: string;
-}
+export type Artist = Band;
 
 export interface Suggestion extends Artist {
 	/** ListenBrainz only: similarity from 0 to 1. */
 	match?: number;
 	/** One sentence from the LLM. */
 	why?: string;
+	/** Lev already has this band. Set only when a visitor compares tastes. */
+	owned?: boolean;
 }
 
 /** One source's answer. Cached without the owner filter, which is applied when shown. */
@@ -35,6 +37,8 @@ export interface Column {
 	/** Names that Spotify search could not find. */
 	dropped: number;
 	failed: boolean;
+	/** Today's allowance of new lookups is used up. */
+	limited?: boolean;
 }
 
 export type Source = 'listeners' | 'llm';

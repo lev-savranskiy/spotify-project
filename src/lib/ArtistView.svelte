@@ -11,6 +11,8 @@
 			artist: Artist;
 			trail: Band[];
 			surprise: boolean;
+			overlap: boolean;
+			owned: boolean;
 			listeners: Promise<Column>;
 			llm: Promise<Column>;
 			reasons: Promise<Record<string, string>>;
@@ -18,11 +20,14 @@
 	} = $props();
 
 	const path = $derived(data.trail.map((band) => band.id));
+	const keep = $derived(data.overlap ? '&overlap' : '');
 
 	// These enrich both columns, so they are filled in whenever they arrive.
 	let agreed = $state(new Set<string>());
 	let reasons = $state<Record<string, string>>({});
 	let pick = $state<Artist>();
+	// how many of the suggested bands Lev has, once both columns are in
+	let shared = $state<{ owned: number; total: number }>();
 
 	$effect(() => {
 		const { listeners, llm, reasons: pending, surprise } = data;
@@ -30,6 +35,7 @@
 		agreed = new Set();
 		reasons = {};
 		pick = undefined;
+		shared = undefined;
 
 		void pending.then((value) => {
 			if (current) reasons = value;
@@ -39,6 +45,8 @@
 			const ids = new Set(b.suggestions.map((s) => s.id));
 			agreed = new Set(a.suggestions.filter((s) => ids.has(s.id)).map((s) => s.id));
 			const all = [...a.suggestions, ...b.suggestions];
+			const unique = [...new Map(all.map((s) => [s.id, s])).values()];
+			shared = { owned: unique.filter((s) => s.owned).length, total: unique.length };
 			if (surprise) pick = all[Math.floor(Math.random() * all.length)];
 		});
 		// a newer page must not be overwritten by a late answer for the previous one
@@ -50,11 +58,13 @@
 
 <main>
 	<nav>
-		<a href={resolve('/')}>My bands</a>
+		<a href={resolve('/')}>Home</a>
 		{#each data.trail.slice(0, -1) as band, i (i)}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- resolve() plus a query -->
 			›
-			<a href={`${resolve('/artist/[id]', { id: band.id })}?from=${path.slice(0, i).join(',')}`}>
+			<a
+				href={`${resolve('/artist/[id]', { id: band.id })}?from=${path.slice(0, i).join(',')}${keep}`}
+			>
 				{band.name}
 			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -65,6 +75,16 @@
 		{#if data.artist.image}<img src={data.artist.image} alt="" width="80" height="80" />{/if}
 		Because you like {data.artist.name}
 	</h1>
+
+	{#if data.overlap}
+		<p class="island">
+			{data.owned ? `♥ Lev has ${data.artist.name} too.` : `Lev doesn't have ${data.artist.name}.`}
+			{#if shared?.total}
+				Your taste overlaps: Lev already has <strong>{shared.owned} of {shared.total}</strong>
+				suggested bands, marked ♥.
+			{/if}
+		</p>
+	{/if}
 
 	{#if pick}
 		<p class="island">
@@ -80,12 +100,15 @@
 			{#await data.listeners}
 				<Skeleton>Asking real listeners…</Skeleton>
 			{:then column}
-				{#if column.failed}
+				{#if column.limited}
+					<p>Today's free lookups are used up. Try again tomorrow.</p>
+				{:else if column.failed}
 					<p>ListenBrainz has nothing for this artist or is unavailable.</p>
 				{/if}
 				<SuggestionList
 					suggestions={column.suggestions.map((s) => ({ ...s, why: reasons[s.id] }))}
 					{path}
+					{keep}
 					{agreed}
 				/>
 			{/await}
@@ -96,16 +119,23 @@
 			{#await data.llm}
 				<Skeleton>Asking the model…</Skeleton>
 			{:then column}
-				{#if column.failed}
+				{#if column.limited}
+					<p>Today's free lookups are used up. Try again tomorrow.</p>
+				{:else if column.failed}
 					<p>The model is unavailable right now.</p>
 				{:else if column.dropped}
 					<p><small>{column.dropped} names not found on Spotify were dropped.</small></p>
 				{/if}
-				<SuggestionList suggestions={column.suggestions} {path} {agreed} />
+				<SuggestionList suggestions={column.suggestions} {path} {keep} {agreed} />
 			{/await}
 		</section>
 	</div>
-	<p><small>Bands I already have are hidden. Pictures and links from Spotify.</small></p>
+	<p>
+		<small>
+			{#if !data.overlap}Bands already in this library are hidden.{/if}
+			Pictures and links from Spotify.
+		</small>
+	</p>
 </main>
 
 <style>

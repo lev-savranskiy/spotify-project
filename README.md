@@ -6,6 +6,12 @@ A portfolio project: it shows my favourite bands from Spotify and will suggest m
 
 Built with SvelteKit (Svelte 5, TypeScript) and hosted on Cloudflare Workers.
 
+## Compare your taste
+
+Visitors type a band on the home page. The suggestions mark, with ♥, the bands already in my
+library. Band pictures are fetched once with `npm run pictures`. To read the library again, log in locally and run
+`npm run sync`. Both need `npm run dev` running; the live site has no sync.
+
 ## Run locally
 
 Needs Node 22.19 or newer.

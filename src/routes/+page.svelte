@@ -1,61 +1,57 @@
 <script lang="ts">
-	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import BandList from '#lib/BandList.svelte';
-	import { syncAll } from '#lib/collect.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	let syncing = $state(false);
-	let progress = $state('');
-	let failure = $state('');
-
-	async function sync() {
-		syncing = true;
-		failure = '';
-		try {
-			await syncAll((message) => (progress = message));
-			await refreshAll();
-		} catch (cause) {
-			failure = cause instanceof Error ? cause.message : 'Sync failed.';
-		}
-		syncing = false;
-		progress = '';
-	}
 </script>
 
 <svelte:head>
-	<title>My Spotify taste</title>
+	<title>Lev's Spotify taste</title>
 </svelte:head>
 
 <main>
-	<h1>My Spotify taste</h1>
-	<p>The bands I follow and the ones whose albums I saved. Data from Spotify.</p>
+	<h1>Lev's Spotify taste</h1>
+	<p class="island">
+		This library belongs to <strong>Lev Savranskiy's Spotify account</strong>. Spotify's terms only
+		let a few approved accounts log in to an app like this, so you can't connect your own.
+	</p>
 
-	{#if data.isOwner}
+	<!-- a full page load: /search answers with a redirect -->
+	<form class="island" action={resolve('/search')} data-sveltekit-reload>
+		<label for="q">
+			<strong>
+				Enter your own band name, get suggestions and see how your taste overlaps with Lev's
+			</strong>
+		</label>
 		<p>
-			<button onclick={sync} disabled={syncing}>
-				{syncing ? 'Syncing…' : 'Sync with Spotify'}
-			</button>
-			<small role="status">{progress}</small>
+			<input id="q" name="q" required maxlength="80" placeholder="e.g. Muse" />
+			<button>Suggest</button>
 		</p>
-		{#if failure}<p role="alert">{failure}</p>{/if}
-	{/if}
+		{#if page.url.searchParams.has('missing')}
+			<p role="alert">
+				Spotify has no artist called “{page.url.searchParams.get('missing')}”. Check the spelling.
+			</p>
+		{/if}
+	</form>
+
+	<p>The bands Lev follows and the ones whose albums Lev saved. Data from Spotify.</p>
 
 	{#if data.library}
 		{#if data.library.taste}<p><em>{data.library.taste}</em> <small>(written by AI)</small></p>{/if}
 		<p><a href={resolve('/surprise')} data-sveltekit-reload>Surprise me</a></p>
 		<div class="columns">
 			<BandList title="Followed" bands={data.library.followed} />
-			<BandList title="From saved albums" bands={data.library.fromAlbums} />
+			<BandList title="Also from saved albums" bands={data.library.fromAlbums} />
 		</div>
 		<p><small>Updated {data.library.syncedAt.slice(0, 10)}</small></p>
 	{:else}
 		<p>No bands yet.</p>
 	{/if}
 
-	{#if !data.isOwner}
-		<!-- a full page load, because /login redirects to Spotify -->
+	{#if import.meta.env.DEV}
+		<!-- only locally: logging in is what lets `npm run sync` read the library -->
 		<p><a href={resolve('/login')} data-sveltekit-reload>Owner log in</a></p>
 	{/if}
 </main>

@@ -14,6 +14,11 @@
 	<ul>
 		{#each showAll ? bands : bands.slice(0, PREVIEW) as band (band.id)}
 			<li>
+				{#if band.image}
+					<img src={band.image} alt="" width="40" height="40" loading="lazy" />
+				{:else}
+					<span class="blank"></span>
+				{/if}
 				<a href={resolve('/artist/[id]', { id: band.id })}>{band.name}</a>
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
 				<a class="spotify" href={band.url} target="_blank" rel="noreferrer">Spotify</a>
@@ -34,7 +39,23 @@
 	ul {
 		padding: 0;
 		list-style: none;
-		line-height: 1.8;
+	}
+
+	li {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.2rem 0;
+	}
+
+	img,
+	.blank {
+		flex: none;
+		width: 40px;
+		height: 40px;
+		border-radius: 50%;
+		object-fit: cover;
+		background: #ddd;
 	}
 
 	.spotify {

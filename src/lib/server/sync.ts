@@ -28,6 +28,13 @@ export async function saveLibrary(
 	lists: Pick<Library, 'followed' | 'fromAlbums'>
 ): Promise<void> {
 	const library: Library = { ...lists, syncedAt: new Date().toISOString() };
+	// pictures were fetched one band at a time, so a new sync must not lose them
+	const saved = await readLibrary(store);
+	const images = new Map(
+		[...(saved?.followed ?? []), ...(saved?.fromAlbums ?? [])].map((b) => [b.id, b.image])
+	);
+	for (const band of [...library.followed, ...library.fromAlbums])
+		band.image ??= images.get(band.id);
 	const names = ownBands(library)
 		.slice(0, 60)
 		.map((band) => band.name);

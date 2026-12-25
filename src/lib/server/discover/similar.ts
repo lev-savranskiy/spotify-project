@@ -8,7 +8,17 @@ import { findArtist } from '../spotify/search';
 import { listenersSimilar, type Candidate } from './listenbrainz';
 import { llmReasons, llmSimilar } from './llm';
 
-const WEEK = 60 * 60 * 24 * 7;
+/** Visitors can ask about any band, so new lookups are capped to stay within free allowances. */
+export const DAILY_LOOKUPS = 200;
+
+/** Counts one lookup. KV counters are not exact, which is fine for a rough cap. */
+async function spend(store: KVNamespace): Promise<boolean> {
+	const key = `lookups:${new Date().toISOString().slice(0, 10)}`;
+	const used = Number(await store.get(key));
+	if (used >= DAILY_LOOKUPS) return false;
+	await store.put(key, String(used + 1), { expirationTtl: 60 * 60 * 48 });
+	return true;
+}
 
 export interface Services {
 	store: KVNamespace;
@@ -51,14 +61,15 @@ export async function findColumn(source: Source, band: Band, services: Services)
 	try {
 		const cached = await readColumn(store, source, band.id);
 		if (cached) return cached;
+		if (!(await spend(store))) {
+			return { suggestions: [], dropped: 0, failed: true, limited: true };
+		}
 
 		const candidates =
 			source === 'llm' ? await llmSimilar(ai, band.name) : await listenersSimilar(band.name);
 		const suggestions = await verify(candidates, token);
 		const column = { suggestions, dropped: candidates.length - suggestions.length, failed: false };
-		await store.put(`similar:${source}:${band.id}`, JSON.stringify(column), {
-			expirationTtl: WEEK
-		});
+		await store.put(`similar:${source}:${band.id}`, JSON.stringify(column));
 		return column;
 	} catch (cause) {
 		console.error(source, cause);
@@ -85,7 +96,7 @@ export async function findReasons(
 			const why = answers.find((a) => normalize(a.name) === normalize(name))?.why;
 			if (why) reasons[id] = why;
 		}
-		await store.put(key, JSON.stringify(reasons), { expirationTtl: WEEK });
+		await store.put(key, JSON.stringify(reasons));
 		return reasons;
 	} catch (cause) {
 		console.error('reasons', cause);

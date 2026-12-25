@@ -5,11 +5,14 @@
 	let {
 		suggestions,
 		path,
+		keep,
 		agreed
 	}: {
 		suggestions: Suggestion[];
 		/** IDs leading to this page, kept in `?from=` */
 		path: string[];
+		/** Query to carry on to the next page */
+		keep: string;
 		/** IDs that both sources suggested */
 		agreed: Set<string>;
 	} = $props();
@@ -22,11 +25,14 @@
 			<div>
 				{#if path.length <= 5}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() plus a query -->
-					<a href={`${resolve('/artist/[id]', { id: artist.id })}?from=${path.join(',')}`}>
+					<a href={`${resolve('/artist/[id]', { id: artist.id })}?from=${path.join(',')}${keep}`}>
 						<strong>{artist.name}</strong>
 					</a>
 				{:else}
 					<strong>{artist.name}</strong>
+				{/if}
+				{#if artist.owned}
+					<span class="owned" title="In Lev's library" aria-label="In Lev's library">♥</span>
 				{/if}
 				{#if artist.match !== undefined}<small>match {Math.round(artist.match * 100)}%</small>{/if}
 				{#if agreed.has(artist.id)}<small>in both</small>{/if}
@@ -58,6 +64,10 @@
 	img {
 		border-radius: 50%;
 		object-fit: cover;
+	}
+
+	.owned {
+		color: #1db954;
 	}
 
 	p {

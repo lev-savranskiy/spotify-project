@@ -3,7 +3,7 @@ import type { Library } from '#lib/types.ts';
 import { findArtist } from '../spotify/search';
 import { listenersSimilar } from './listenbrainz';
 import { parseArtists } from './llm';
-import { onlyNew } from './match';
+import { markOwned, onlyNew, withoutRepeats } from './match';
 import { findColumn } from './similar';
 import { resolveTrail } from './trail';
 
@@ -102,4 +102,24 @@ describe('findColumn', () => {
 
 		expect(column).toEqual({ suggestions: [], dropped: 0, failed: true });
 	});
+});
+
+it('marks the bands the owner already has, by ID or name', () => {
+	const own = { id: '1', name: 'Muse', url: '' };
+	const marked = markOwned(
+		[own, { id: '2', name: 'MUSE ', url: '' }, { id: '3', name: 'Other', url: '' }],
+		{ followed: [own], fromAlbums: [], syncedAt: '' }
+	);
+	expect(marked.map((s) => s.owned)).toEqual([true, true, false]);
+});
+
+it('does not repeat a followed band under saved albums', () => {
+	const muse = { id: '1', name: 'Muse', url: '' };
+	const air = { id: '2', name: 'Air', url: '', albums: 1 };
+	const listed = withoutRepeats({
+		followed: [muse],
+		fromAlbums: [{ ...muse, albums: 3 }, air],
+		syncedAt: ''
+	});
+	expect(listed.fromAlbums).toEqual([air]);
 });

@@ -3,6 +3,8 @@ import adapter from '@sveltejs/adapter-cloudflare';
 import { sveltekit } from '@sveltejs/kit/vite';
 
 export default defineConfig({
+	// Spotify rejects `localhost` redirect URIs
+	server: { host: '127.0.0.1', port: 5173, strictPort: true },
 	plugins: [
 		sveltekit({
 			compilerOptions: {

@@ -1,0 +1,3 @@
+# Copy to .dev.vars and fill in. .dev.vars is never committed.
+OWNER_SPOTIFY_ID=
+SESSION_SECRET=

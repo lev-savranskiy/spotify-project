@@ -1,8 +1,31 @@
+node_modules
+
+# Output
+.output
+.vercel
+.netlify
+.wrangler
+.cloudflare
+/.svelte-kit
+/build
+
+# OS
 .DS_Store
-.idea/
+Thumbs.db
+
+# Env
 .env
 .env.*
 !.env.example
-/vendor/
-node_modules/
+!.env.test
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+# IDE and logs
+.idea/
 *.log
+
+# Local secrets
+.dev.vars

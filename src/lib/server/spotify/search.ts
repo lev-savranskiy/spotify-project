@@ -10,12 +10,18 @@ export async function appToken(
 	const cached = await store.get('app_token');
 	if (cached) return cached;
 
+	if (!clientSecret) {
+		throw new Error('SPOTIFY_CLIENT_SECRET is empty: set it in .dev.vars and restart');
+	}
+
 	const response = await fetch('https://accounts.spotify.com/api/token', {
 		method: 'POST',
 		headers: { Authorization: `Basic ${btoa(`${clientId}:${clientSecret}`)}` },
 		body: new URLSearchParams({ grant_type: 'client_credentials' })
 	});
-	if (!response.ok) throw new Error(`Spotify app token failed: ${response.status}`);
+	if (!response.ok) {
+		throw new Error(`Spotify app token failed: ${response.status} ${await response.text()}`);
+	}
 	const { access_token } = await response.json<{ access_token: string }>();
 	// tokens live for an hour
 	await store.put('app_token', access_token, { expirationTtl: 3000 });

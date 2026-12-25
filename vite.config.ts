@@ -17,7 +17,11 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			// Workers AI only exists on Cloudflare, so using it locally needs
+			// `npx cf auth login` and REMOTE_AI=true in .dev.vars
+			adapter: adapter({
+				remoteBindings: !process.env.VITEST && process.env.REMOTE_AI === 'true'
+			})
 		})
 	],
 	test: {

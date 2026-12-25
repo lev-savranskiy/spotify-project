@@ -14,7 +14,12 @@ export default defineConfig({
 			// public by design: it is visible in the login URL
 			SPOTIFY_CLIENT_ID: bindings.text('c2ea734d10894dde85b7f4f837b5fa40'),
 			OWNER_SPOTIFY_ID: bindings.secret(),
-			SESSION_SECRET: bindings.secret()
+			SESSION_SECRET: bindings.secret(),
+			// app token for Spotify search, used to check names and get pictures
+			SPOTIFY_CLIENT_SECRET: bindings.secret(),
+			LASTFM_API_KEY: bindings.secret(),
+			// Workers AI: runs on Cloudflare even during local development
+			AI: bindings.ai()
 		}
 	}
 });

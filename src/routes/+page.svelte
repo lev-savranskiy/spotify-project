@@ -34,6 +34,8 @@
 	{/if}
 
 	{#if data.library}
+		{#if data.library.taste}<p><em>{data.library.taste}</em> <small>(written by AI)</small></p>{/if}
+		<p><a href={resolve('/surprise')} data-sveltekit-reload>Surprise me</a></p>
 		<div class="columns">
 			<BandList title="Followed" bands={data.library.followed} />
 			<BandList title="From saved albums" bands={data.library.fromAlbums} />

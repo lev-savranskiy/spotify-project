@@ -14,4 +14,28 @@ export interface Library {
 	followed: Band[];
 	fromAlbums: AlbumBand[];
 	syncedAt: string;
+	/** Short profile written by the LLM. */
+	taste?: string;
+}
+
+export interface Artist extends Band {
+	image?: string;
+}
+
+export interface Suggestion extends Artist {
+	/** Last.fm only: similarity from 0 to 1. */
+	match?: number;
+	/** One sentence from the LLM. */
+	why?: string;
+}
+
+/** Cached per artist. Already-known bands are filtered out when the page is shown. */
+export interface Similar {
+	artist: Artist;
+	lastfm: Suggestion[];
+	llm: Suggestion[];
+	/** LLM names that Spotify search could not find. */
+	llmDropped: number;
+	/** Sources that failed, so the page can say so. */
+	failed: ('lastfm' | 'llm')[];
 }

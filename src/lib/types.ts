@@ -23,7 +23,7 @@ export interface Artist extends Band {
 }
 
 export interface Suggestion extends Artist {
-	/** Last.fm only: similarity from 0 to 1. */
+	/** ListenBrainz only: similarity from 0 to 1. */
 	match?: number;
 	/** One sentence from the LLM. */
 	why?: string;
@@ -32,10 +32,11 @@ export interface Suggestion extends Artist {
 /** Cached per artist. Already-known bands are filtered out when the page is shown. */
 export interface Similar {
 	artist: Artist;
-	lastfm: Suggestion[];
+	/** From ListenBrainz listening data. */
+	listeners: Suggestion[];
 	llm: Suggestion[];
 	/** LLM names that Spotify search could not find. */
 	llmDropped: number;
 	/** Sources that failed, so the page can say so. */
-	failed: ('lastfm' | 'llm')[];
+	failed: ('listeners' | 'llm')[];
 }

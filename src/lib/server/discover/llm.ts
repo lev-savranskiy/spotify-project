@@ -1,5 +1,5 @@
 /** The same question asked of a small free model on Workers AI. */
-import type { Candidate } from './lastfm';
+import type { Candidate } from './listenbrainz';
 
 const MODEL = '@cf/meta/llama-3.1-8b-instruct';
 

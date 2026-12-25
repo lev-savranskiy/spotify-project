@@ -7,7 +7,7 @@
 
 	const path = $derived(data.trail.map((band) => band.id));
 	const agreed = $derived(
-		new Set(data.lastfm.filter((a) => data.llm.some((b) => b.id === a.id)).map((a) => a.id))
+		new Set(data.listeners.filter((a) => data.llm.some((b) => b.id === a.id)).map((a) => a.id))
 	);
 </script>
 
@@ -43,11 +43,11 @@
 
 	<div class="columns">
 		<section>
-			<h2>Last.fm <small>real listeners</small></h2>
-			{#if data.similar.failed.includes('lastfm')}
-				<p>Last.fm is unavailable right now.</p>
+			<h2>ListenBrainz <small>real listeners</small></h2>
+			{#if data.similar.failed.includes('listeners')}
+				<p>ListenBrainz has nothing for this artist or is unavailable right now.</p>
 			{/if}
-			<SuggestionList suggestions={data.lastfm} {path} {agreed} />
+			<SuggestionList suggestions={data.listeners} {path} {agreed} />
 		</section>
 		<section>
 			<h2>LLM <small>from memory</small></h2>

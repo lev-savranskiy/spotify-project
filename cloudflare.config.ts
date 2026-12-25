@@ -17,7 +17,6 @@ export default defineConfig({
 			SESSION_SECRET: bindings.secret(),
 			// app token for Spotify search, used to check names and get pictures
 			SPOTIFY_CLIENT_SECRET: bindings.secret(),
-			LASTFM_API_KEY: bindings.secret(),
 			// Workers AI: runs on Cloudflare even during local development
 			AI: bindings.ai()
 		}

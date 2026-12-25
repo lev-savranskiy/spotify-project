@@ -18,7 +18,7 @@ export async function resolveTrail(
 	const trail = [first];
 	for (const id of ids.slice(1)) {
 		const similar = await similarOf(trail[trail.length - 1].id);
-		const next = [...(similar?.lastfm ?? []), ...(similar?.llm ?? [])].find((s) => s.id === id);
+		const next = [...(similar?.listeners ?? []), ...(similar?.llm ?? [])].find((s) => s.id === id);
 		if (!next) return null;
 		trail.push({ id: next.id, name: next.name, url: next.url });
 	}

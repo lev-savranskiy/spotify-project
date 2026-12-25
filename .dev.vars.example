@@ -2,6 +2,5 @@
 OWNER_SPOTIFY_ID=
 SESSION_SECRET=
 SPOTIFY_CLIENT_SECRET=
-LASTFM_API_KEY=
 # Set to true after `npx cf auth login` to use Workers AI locally.
 REMOTE_AI=false

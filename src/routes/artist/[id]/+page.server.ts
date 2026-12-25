@@ -20,21 +20,20 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	const similar = await findSimilar(trail[trail.length - 1], {
 		store: env.STORE,
 		ai: env.AI,
-		lastfmKey: env.LASTFM_API_KEY,
 		clientId: env.SPOTIFY_CLIENT_ID,
 		clientSecret: env.SPOTIFY_CLIENT_SECRET
 	}).catch((cause: unknown) => {
 		console.error(cause);
 		error(503, 'Spotify search is unavailable. Check SPOTIFY_CLIENT_SECRET.');
 	});
-	const lastfm = onlyNew(similar.lastfm, library);
+	const listeners = onlyNew(similar.listeners, library).slice(0, 10);
 	const llm = onlyNew(similar.llm, library);
 
-	const all = [...lastfm, ...llm];
+	const all = [...listeners, ...llm];
 	const surprise =
 		url.searchParams.has('surprise') && all.length
 			? all[Math.floor(Math.random() * all.length)]
 			: null;
 
-	return { artist: similar.artist, trail, lastfm, llm, surprise, similar };
+	return { artist: similar.artist, trail, listeners, llm, surprise, similar };
 };

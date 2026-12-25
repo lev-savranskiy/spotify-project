@@ -17,13 +17,13 @@ npm run dev
 
 ## Settings
 
-Copy `.dev.vars.example` to `.dev.vars` and fill it in. It needs a Spotify app, a free
-[Last.fm API key](https://www.last.fm/api/account/create) and, for the LLM locally,
+Copy `.dev.vars.example` to `.dev.vars` and fill it in. It needs a Spotify app and,
+for the LLM locally,
 `npx cf auth login` with `REMOTE_AI=true`.
 
 ## How similar artists work
 
-Click a band: Last.fm and an LLM each suggest artists. Every name is checked with Spotify
+Click a band: ListenBrainz (real listening data, no key needed) and an LLM each suggest artists. Every name is checked with Spotify
 search, so invented ones drop out, and bands I already have are hidden. Results are cached in
 KV for a week.
 
@@ -42,4 +42,4 @@ KV for a week.
 - [x] SvelteKit app on Cloudflare Workers
 - [x] Spotify login (PKCE), owner only
 - [x] Followed bands and bands from saved albums
-- [x] Similar artists: Last.fm against a free LLM (Workers AI)
+- [x] Similar artists: ListenBrainz against a free LLM (Workers AI)

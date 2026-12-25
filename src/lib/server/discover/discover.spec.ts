@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Library, Similar } from '#lib/types.ts';
 import { findArtist } from '../spotify/search';
-import { lastfmSimilar } from './lastfm';
+import { listenersSimilar } from './listenbrainz';
 import { parseArtists } from './llm';
 import { onlyNew } from './match';
 import { resolveTrail } from './trail';
@@ -50,25 +50,36 @@ describe('findArtist', () => {
 	});
 });
 
-describe('lastfmSimilar', () => {
-	it('turns match scores into numbers', async () => {
-		const similarartists = { artist: [{ name: 'Blur', match: '0.5' }] };
-		vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ similarartists })));
+describe('listenersSimilar', () => {
+	const respond = (...bodies: unknown[]) => {
+		const fetchMock = vi.fn<typeof fetch>();
+		for (const body of bodies) fetchMock.mockResolvedValueOnce(Response.json(body));
+		vi.stubGlobal('fetch', fetchMock);
+	};
 
-		expect(await lastfmSimilar('Muse', 'key')).toEqual([{ name: 'Blur', match: 0.5 }]);
+	it('looks up the ID, then ranks relative to the closest artist', async () => {
+		respond({ artists: [{ id: 'mbid', name: 'Muse' }] }, [
+			{ name: 'Blur', score: 50 },
+			{ name: 'Pulp', score: 100 }
+		]);
+
+		expect(await listenersSimilar('Muse')).toEqual([
+			{ name: 'Pulp', match: 1 },
+			{ name: 'Blur', match: 0.5 }
+		]);
 	});
 
-	it('reports the API error', async () => {
-		vi.stubGlobal('fetch', () => Promise.resolve(Response.json({ message: 'Invalid API key' })));
+	it('refuses a different artist with a similar name', async () => {
+		respond({ artists: [{ id: 'mbid', name: 'Muse Tribute' }] });
 
-		await expect(lastfmSimilar('Muse', 'key')).rejects.toThrow('Invalid API key');
+		await expect(listenersSimilar('Muse')).rejects.toThrow('does not know');
 	});
 });
 
 describe('resolveTrail', () => {
 	const similar: Similar = {
 		artist: band('1', 'Muse'),
-		lastfm: [band('3', 'Blur')],
+		listeners: [band('3', 'Blur')],
 		llm: [],
 		llmDropped: 0,
 		failed: []

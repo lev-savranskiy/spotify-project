@@ -2,6 +2,8 @@
 
 A portfolio project: it shows my favourite bands from Spotify and will suggest music I don't know yet.
 
+**Live:** https://spotify-project.levsavranskiy.workers.dev
+
 Built with SvelteKit (Svelte 5, TypeScript) and hosted on Cloudflare Workers.
 
 ## Run locally

@@ -79,3 +79,11 @@ export async function fetchUserId(accessToken: string): Promise<string> {
 	}
 	return (await response.json<{ id: string }>()).id;
 }
+
+export function refreshTokens(clientId: string, refreshToken: string): Promise<Tokens> {
+	return requestTokens({
+		grant_type: 'refresh_token',
+		client_id: clientId,
+		refresh_token: refreshToken
+	});
+}

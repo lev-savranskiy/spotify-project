@@ -17,6 +17,18 @@ Scout on Cloudflare Workers AI), side by side.
 
 ![The home and artist pages on a phone](docs/phone.jpg)
 
+## Lighthouse
+
+Scores for the [live home page](https://spotify-project.levsavranskiy.workers.dev), measured in
+December 2026. They are estimates and vary between runs.
+
+| Performance | Accessibility | Best practices | SEO |
+| :---------: | :-----------: | :------------: | :-: |
+|     99      |      100      |       96       | 100 |
+
+The content is rendered on the server, Svelte ships little JavaScript, the home page shows 100
+bands per list at first with pictures loading as you scroll, and there is no UI kit or web font.
+
 ## What you can do
 
 - Browse the bands I follow and the ones whose albums I saved.

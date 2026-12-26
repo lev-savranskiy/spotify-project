@@ -33,7 +33,7 @@
 				<a href="https://lev.js.org" target="_blank" rel="noreferrer">Portfolio</a>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			</p>
-			<h1>Lev</h1>
+			<h1>Lev Savranskiy</h1>
 			<p class="meta">
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
 				<a
@@ -106,7 +106,7 @@
 
 	/* the same size as a picture in the band grid: two across on phones */
 	header img {
-		width: calc((100cqi + 0.75rem) / 2 - 1rem);
+		width: calc((100cqi + 0.75rem) / 3 - 1rem);
 		height: auto;
 		aspect-ratio: 1;
 		border-radius: 50%;

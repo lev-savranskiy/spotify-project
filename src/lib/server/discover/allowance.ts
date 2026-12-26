@@ -27,3 +27,20 @@ export async function recordUsage(store: KVNamespace, usage: Usage | undefined):
 export async function neuronsLeft(store: KVNamespace): Promise<number> {
 	return Math.max(0, Math.round(DAILY_NEURONS - Number(await store.get(key()))));
 }
+
+const usedUpKey = () => `exhausted:${new Date().toISOString().slice(0, 10)}`;
+
+/**
+ * Cloudflare does know when the allowance is gone, and says so when it refuses a call.
+ * Its words are kept until the day ends, to be shown in place of our estimate.
+ */
+export async function noteRefusal(store: KVNamespace, cause: unknown): Promise<void> {
+	const text = cause instanceof Error ? cause.message : String(cause);
+	const message = /you have used up your daily free allocation.*/i.exec(text)?.[0];
+	if (message) await store.put(usedUpKey(), message, { expirationTtl: 60 * 60 * 48 });
+}
+
+/** Cloudflare's message if it has refused a call today. */
+export async function refusal(store: KVNamespace): Promise<string | null> {
+	return store.get(usedUpKey());
+}

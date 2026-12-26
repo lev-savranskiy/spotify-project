@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
 import { findBackground, type Background } from '#lib/server/discover/background.ts';
-import { neuronsLeft } from '#lib/server/discover/allowance.ts';
+import { neuronsLeft, refusal } from '#lib/server/discover/allowance.ts';
 import { markOwned, onlyNew, ownBands } from '#lib/server/discover/match.ts';
 import {
 	findColumn,
@@ -76,6 +76,8 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		llm,
 		reasons,
 		// read after this page's own AI calls, so they are counted
-		neurons: Promise.all([llm, reasons]).then(() => neuronsLeft(env.STORE))
+		neurons: Promise.all([llm, reasons]).then(
+			async () => (await refusal(env.STORE)) ?? (await neuronsLeft(env.STORE))
+		)
 	};
 };

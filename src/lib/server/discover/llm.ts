@@ -1,7 +1,7 @@
 /** The same question asked of a small free model on Workers AI. */
 import { SLOW_MS, withTimeout } from '../timeout';
 import { MODEL } from '#lib/model.ts';
-import { recordUsage, type Usage } from './allowance';
+import { noteRefusal, recordUsage, type Usage } from './allowance';
 import type { Background } from './background';
 import type { Candidate } from './listenbrainz';
 import type { ArtistInfo } from './musicbrainz';
@@ -15,7 +15,11 @@ async function ask(ai: Ai, store: KVNamespace, prompt: string, schema?: object):
 		max_tokens: 700,
 		...(schema && { response_format: { type: 'json_schema', json_schema: schema } })
 	});
-	const result = (await withTimeout(run, SLOW_MS)) as { response?: unknown; usage?: Usage };
+	const result = (await withTimeout(run, SLOW_MS).catch(async (cause: unknown) => {
+		// noting the reason is extra: the failure itself must still be reported
+		await noteRefusal(store, cause).catch((error: unknown) => console.error(error));
+		throw cause;
+	})) as { response?: unknown; usage?: Usage };
 	// the count is extra: failing to save it must not lose the answer
 	await recordUsage(store, result.usage).catch((cause: unknown) => console.error(cause));
 	return result.response;

@@ -19,7 +19,8 @@
 			listenersUrl: Promise<string>;
 			llm: Promise<Column>;
 			reasons: Promise<Record<string, string>>;
-			neurons: Promise<number>;
+			/** An estimate of what is left, or Cloudflare's message once it is all used */
+			neurons: Promise<number | string>;
 		};
 	} = $props();
 
@@ -140,9 +141,12 @@
 		<section class="island">
 			<h2>LLM <small>{MODEL_NAME}</small></h2>
 			{#await data.neurons then left}
-				<p class="about" title="This app's own estimate. Resets at 00:00 UTC.">
-					About <strong>{left.toLocaleString('en-US')} of 10,000</strong> free neurons left today
-				</p>
+				{#if typeof left === 'number'}
+					<p class="about" title="Counts only this site's own calls. Resets at 00:00 UTC.">
+						About <strong>{left.toLocaleString('en-US')} of 10,000</strong> free neurons left today, by
+						this site's own count
+					</p>
+				{/if}
 			{/await}
 			<p class="about">
 				An open-weight language model on
@@ -158,6 +162,13 @@
 					<p>Today's free lookups are used up. Try again tomorrow.</p>
 				{:else if column.failed}
 					<p>The model is unavailable right now.</p>
+					{#await data.neurons then left}
+						{#if typeof left === 'string'}
+							<p class="refusal" role="alert">
+								Cloudflare: “{left}” The allowance resets at 00:00 UTC.
+							</p>
+						{/if}
+					{/await}
 				{:else if column.dropped}
 					<p><small>{column.dropped} names not found on Spotify were dropped.</small></p>
 				{:else if column.found === 0}
@@ -215,6 +226,11 @@
 		color: var(--muted);
 		font-size: 0.85rem;
 		font-weight: normal;
+	}
+
+	.refusal {
+		color: var(--text);
+		font-size: 1.15rem;
 	}
 
 	.about {

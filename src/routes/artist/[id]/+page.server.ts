@@ -9,7 +9,8 @@ import {
 	listenersPage,
 	readSuggestions
 } from '#lib/server/discover/similar.ts';
-import { lookupArtist, type ArtistInfo } from '#lib/server/discover/musicbrainz.ts';
+import { aboutBand } from '#lib/server/discover/about.ts';
+import type { ArtistInfo } from '#lib/server/discover/musicbrainz.ts';
 import { resolveTrail } from '#lib/server/discover/trail.ts';
 import { appToken, findArtist } from '#lib/server/spotify/search.ts';
 import { readLibrary } from '#lib/server/sync.ts';
@@ -51,7 +52,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		}
 	);
 	let info: Promise<ArtistInfo | null> | undefined;
-	const about = () => (info ??= lookupArtist(band.name));
+	const about = () => (info ??= aboutBand(band, env.STORE));
 	let hints: Promise<Background> | undefined;
 	const background = () => (hints ??= findBackground(band.name));
 	const services = { store: env.STORE, ai: env.AI, token, about, background };

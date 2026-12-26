@@ -1,3 +1,7 @@
-# allow crawling everything by default
+# The home page is for search engines. The pages below ask outside services and the
+# language model for answers, so crawling them would use up the free daily allowance.
 User-agent: *
-Disallow:
+Disallow: /artist/
+Disallow: /search
+Disallow: /surprise
+Disallow: /login

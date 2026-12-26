@@ -7,6 +7,10 @@
 
 <svelte:head>
 	<title>Similar to {data.artist.name}</title>
+	<meta
+		name="description"
+		content="Artists similar to {data.artist.name}, suggested by real listeners and by an AI model."
+	/>
 </svelte:head>
 
 <ArtistView {data} />

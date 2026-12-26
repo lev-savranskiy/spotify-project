@@ -1,32 +1,35 @@
 /**
- * Looks up each band's MusicBrainz ID ahead of time, so visitors rarely wait for MusicBrainz.
- * Run locally. Wikidata matches by exact Spotify ID; MusicBrainz, by name, covers the rest.
+ * Fetches each band's MusicBrainz ID, genre tags and country once, so that visits do not
+ * have to ask. Run locally. MusicBrainz answers for many artists in one request.
  */
-import type { Band, Library } from '#lib/types.ts';
+import type { Band, Facts, Library } from '#lib/types.ts';
+import { normalize } from '../normalize.ts';
 import { USER_AGENT } from './agent';
-import { lookupArtist } from './discover/musicbrainz';
+import { quoted, searchArtists, toInfo } from './discover/musicbrainz';
 
-export interface IdProgress {
-	/** Bands still without an answer. */
-	remaining: number;
-	/** How many of this batch were answered. */
-	answered: number;
-}
+/** A longer list of IDs makes the address too long for MusicBrainz. */
+const IDS_AT_ONCE = 80;
+export const NAMES_AT_ONCE = 20;
+const LIMIT = 100;
 
-/** Every entry of each band that has no answer yet: a band can be in both lists. */
-function unknown(library: Library): Map<string, Band[]> {
+/** Every entry of each band, by Spotify ID: a band can be in both lists. */
+function byId(library: Library): Map<string, Band[]> {
 	const bands = new Map<string, Band[]>();
 	for (const band of [...library.followed, ...library.fromAlbums]) {
-		if (band.mbid !== undefined) continue;
 		bands.set(band.id, [...(bands.get(band.id) ?? []), band]);
 	}
 	return bands;
 }
 
-export async function addFromWikidata(library: Library): Promise<IdProgress> {
-	const bands = unknown(library);
-	const ids = [...bands.keys()];
-	const found = new Set<string>();
+/** An empty MusicBrainz ID means that it has no such artist, so there is nothing to fetch. */
+const unfinished = (library: Library, facts: Facts) =>
+	[...byId(library)].filter(([id, [band]]) => band.mbid !== '' && !(id in facts));
+
+/** MusicBrainz IDs that Wikidata knows, matched by exact Spotify ID. */
+export async function addFromWikidata(library: Library): Promise<number> {
+	const bands = byId(library);
+	const ids = [...bands].filter(([, [band]]) => band.mbid === undefined).map(([id]) => id);
+	let found = 0;
 	for (let i = 0; i < ids.length; i += 400) {
 		const values = ids.slice(i, i + 400).map((id) => JSON.stringify(id));
 		// P1902 is the Spotify artist ID, P434 the MusicBrainz artist ID
@@ -41,32 +44,51 @@ export async function addFromWikidata(library: Library): Promise<IdProgress> {
 			results: { bindings: { s: { value: string }; mbid: { value: string } }[] };
 		}>();
 		for (const { s, mbid } of data.results.bindings) {
-			for (const band of bands.get(s.value) ?? []) band.mbid = mbid.value;
-			found.add(s.value);
+			for (const band of bands.get(s.value) ?? []) {
+				if (band.mbid === undefined) found++;
+				band.mbid = mbid.value;
+			}
 		}
 	}
-	return { remaining: bands.size - found.size, answered: found.size };
+	return found;
 }
 
-/** `skip` moves past bands that MusicBrainz was too busy to answer for. */
-export async function addFromMusicBrainz(
+/**
+ * One request to MusicBrainz: first for bands whose ID is known, then by name for the rest.
+ * Returns how many bands are still to do. Throws if MusicBrainz cannot be asked.
+ */
+export async function addFacts(
 	library: Library,
-	batch: number,
-	skip = 0,
-	pause = 1100
-): Promise<IdProgress> {
-	const bands = [...unknown(library).values()];
-	let answered = 0;
-	for (const entries of bands.slice(skip, skip + batch)) {
-		try {
-			const info = await lookupArtist(entries[0].name);
-			for (const band of entries) band.mbid = info?.id ?? '';
-			answered++;
-		} catch (cause) {
-			// left without an answer, so a later run asks again
-			console.error(cause);
+	facts: Facts,
+	names = NAMES_AT_ONCE
+): Promise<number> {
+	const todo = unfinished(library, facts);
+	const known = todo.filter(([, [band]]) => band.mbid);
+
+	if (known.length) {
+		const batch = known.slice(0, IDS_AT_ONCE);
+		const query = `arid:(${batch.map(([, [band]]) => band.mbid).join(' OR ')})`;
+		const { artists } = await searchArtists(query, LIMIT);
+		const found = new Map(artists.map((artist) => [artist.id, toInfo(artist)]));
+		for (const [id, [band]] of batch) {
+			const info = found.get(band.mbid!);
+			// a merged or removed ID gets no tags, and is not asked again
+			facts[id] = { tags: info?.tags ?? [], area: info?.area };
 		}
-		await new Promise((next) => setTimeout(next, pause));
+	} else if (todo.length) {
+		const batch = todo.slice(0, names);
+		const query = `artist:(${batch.map(([, [band]]) => quoted(band.name)).join(' OR ')})`;
+		const { artists, count } = await searchArtists(query, LIMIT);
+		// too many namesakes to fit in one answer: ask about fewer names
+		if (count > artists.length && batch.length > 1) {
+			return addFacts(library, facts, Math.ceil(batch.length / 2));
+		}
+		for (const [id, entries] of batch) {
+			const match = artists.find((a) => normalize(a.name) === normalize(entries[0].name));
+			const info = match && toInfo(match);
+			for (const band of entries) band.mbid = info?.id ?? '';
+			facts[id] = { tags: info?.tags ?? [], area: info?.area };
+		}
 	}
-	return { remaining: bands.length - answered, answered };
+	return unfinished(library, facts).length;
 }

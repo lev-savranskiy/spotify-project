@@ -59,3 +59,6 @@ export interface LibraryPage {
 	bands: Band[];
 	next: string | null;
 }
+
+/** Genre tags and country by Spotify ID, fetched once and kept apart from the library. */
+export type Facts = Record<string, { tags: string[]; area?: string }>;

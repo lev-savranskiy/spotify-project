@@ -3,14 +3,16 @@
 	import { page } from '$app/state';
 	import photo from '#lib/assets/lev.jpg';
 	import BandList from '#lib/BandList.svelte';
+	import Meta from '#lib/Meta.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 </script>
 
-<svelte:head>
-	<title>Lev's music taste</title>
-</svelte:head>
+<Meta
+	title="Lev's music taste · Spotify library and band recommendations"
+	description="Browse Lev Savranskiy's favourite bands and find new music: real listening data against an AI model, side by side. Built with SvelteKit."
+/>
 
 <main>
 	<header class="hero">

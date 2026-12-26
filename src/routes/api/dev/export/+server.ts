@@ -6,7 +6,7 @@ import type { RequestHandler } from './$types';
 export const GET: RequestHandler = async () => {
 	if (!import.meta.env.DEV) error(404, 'Not found');
 
-	const keys = ['library'];
+	const keys = ['library', 'facts'];
 	for (const prefix of ['similar:listeners:', 'similar:llm:', 'why:']) {
 		let cursor: string | undefined;
 		do {

@@ -45,7 +45,7 @@ artist". It never searches or joins data, so a key-value store, the simplest kin
 enough.
 
 - **Fits the workload:** read often, written rarely. The free plan allows 100,000 reads a day
-and 1 GB, and my library is under 1 MB.
+  and 1 GB, and my library is under 1 MB.
 - **Nothing to run:** it is built into Workers, with no tables, migrations or separate account.
 - **Expiry built in:** results worth retrying delete themselves.
 
@@ -69,9 +69,9 @@ similar:llm:<Coldplay>  -> [ {Radiohead, link, picture, why: "..."}, ... ]
 The copies can drift apart:
 
 - One list was saved while Spotify search worked, so Radiohead has a picture and a direct link.
-Another was saved while it was blocked, so it has only a "Search on Spotify" link.
+  Another was saved while it was blocked, so it has only a "Search on Spotify" link.
 - The same mismatch once stopped a band found by both sources from being highlighted, because
-one copy had a Spotify ID and the other did not. Bands are now matched by name.
+  one copy had a Spotify ID and the other did not. Bands are now matched by name.
 
 With pointers, each band would be stored once:
 
@@ -182,16 +182,16 @@ classDiagram
 
 ## Problems I had to solve
 
-| Problem                                                                                         | Solution                                                                                                                |
-| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| The free Workers plan allows 50 outgoing requests per request, too few to read a large library. | The library is read once, locally, then uploaded to KV. Visitors never touch my Spotify login.                          |
-| Spotify blocked its API for about a day after a bulk picture download.                          | Pictures now come from the public oEmbed endpoint; search falls back to MusicBrainz and plain search links.             |
-| The model guessed genres from a band's name.                                                    | It now gets genre tags and a description first, and every name it returns is checked.                                   |
-| Strangers could use up the free AI allowance.                                                   | A daily cap, answers cached in KV, and visitors can only explore from a real band.                                      |
-| The AI allowance is not reported to the app.                                                    | It is estimated from each call's token count and shown on the page.                                                     |
-| Rendering about 1,500 bands risks the 10 ms CPU limit.                                          | 100 are rendered at first, the rest on request.                                                                         |
-| Visitors misspell names.                                                                        | If nothing matches, the model proposes a spelling, which is then verified.                                              |
-| MusicBrainz, which supplies the ID that ListenBrainz needs, is often busy.                      | IDs are looked up ahead of time, from Wikidata by exact Spotify ID and then from MusicBrainz, and saved with each band. |
+| Problem                                                                                         | Solution                                                                                                    |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| The free Workers plan allows 50 outgoing requests per request, too few to read a large library. | The library is read once, locally, then uploaded to KV. Visitors never touch my Spotify login.              |
+| Spotify blocked its API for about a day after a bulk picture download.                          | Pictures now come from the public oEmbed endpoint; search falls back to MusicBrainz and plain search links. |
+| The model guessed genres from a band's name.                                                    | It now gets genre tags and a description first, and every name it returns is checked.                       |
+| Strangers could use up the free AI allowance.                                                   | A daily cap, answers cached in KV, and visitors can only explore from a real band.                          |
+| The AI allowance is not reported to the app.                                                    | It is estimated from each call's token count and shown on the page.                                         |
+| Rendering about 1,500 bands risks the 10 ms CPU limit.                                          | 100 are rendered at first, the rest on request.                                                             |
+| Visitors misspell names.                                                                        | If nothing matches, the model proposes a spelling, which is then verified.                                  |
+| MusicBrainz, which supplies the ID that ListenBrainz needs, is often busy.                      | IDs, genres and countries are fetched once, many artists per request, and saved. Visits use the saved copy. |
 
 ## Continuous integration
 
@@ -220,7 +220,7 @@ own, so a failing check is a signal to fix or revert.
 ## Limitations
 
 - Visitors cannot connect their own Spotify: apps in development mode are limited to a few
-approved accounts.
+  approved accounts.
 - ListenBrainz has no similar artists for some newer or smaller bands.
 - The model can state wrong facts in its one-line reasons.
 - A preview can be missing, or belong to a different artist with the same name.
@@ -243,7 +243,7 @@ http://127.0.0.1:5173/login, and with the server still running:
 ```sh
 npm run sync       # read your followed bands and saved albums
 npm run pictures   # fetch band pictures (Apple album art as a fallback); safe to rerun
-npm run ids        # look up MusicBrainz IDs ahead of visitors; safe to rerun
+npm run ids        # fetch MusicBrainz IDs, genres and countries once; safe to rerun
 ```
 
 | Command         | What it does        |

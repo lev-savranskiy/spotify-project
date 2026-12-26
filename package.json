@@ -20,6 +20,7 @@
 		"test": "npm run test:unit -- --run",
 		"deploy": "cf deploy",
 		"pictures": "node scripts/pictures.js",
+		"ids": "node scripts/ids.js",
 		"sync": "node scripts/sync.js"
 	},
 	"devDependencies": {

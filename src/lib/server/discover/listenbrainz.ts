@@ -2,6 +2,7 @@
  * Similar artists according to what ListenBrainz users play. Free, no key.
  * ListenBrainz identifies artists by MusicBrainz ID.
  */
+import { USER_AGENT } from '../agent';
 import { SLOW_MS } from '../timeout';
 
 export interface Candidate {
@@ -14,7 +15,7 @@ export interface Candidate {
 // the setting listenbrainz.org uses on its artist pages; stricter ones return far fewer artists
 const ALGORITHM =
 	'session_based_days_7500_session_300_contribution_3_threshold_10_limit_100_filter_True_skip_30';
-const HEADERS = { 'User-Agent': 'spotify-project/0.0.1' };
+const HEADERS = { 'User-Agent': USER_AGENT };
 
 export async function listenersSimilar(mbid: string): Promise<Candidate[]> {
 	const query = new URLSearchParams({

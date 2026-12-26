@@ -4,6 +4,8 @@ export interface Band {
 	url: string;
 	/** Added once by the picture script; empty if neither Spotify nor Apple has one. */
 	image?: string;
+	/** MusicBrainz ID, added once by the ID script; empty if MusicBrainz has no such artist. */
+	mbid?: string;
 	/** Apple was already asked for a fallback picture. */
 	appleTried?: boolean;
 }

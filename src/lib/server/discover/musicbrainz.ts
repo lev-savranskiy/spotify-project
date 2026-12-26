@@ -1,4 +1,5 @@
 /** What MusicBrainz knows about an artist: the ID ListenBrainz needs, and genre hints for the LLM. */
+import { USER_AGENT } from '../agent';
 import { normalize } from '../spotify/known';
 import { LOOKUP_MS } from '../timeout';
 
@@ -12,7 +13,7 @@ export interface ArtistInfo {
 	area?: string;
 }
 
-const HEADERS = { 'User-Agent': 'spotify-project/0.0.1' };
+const HEADERS = { 'User-Agent': USER_AGENT };
 
 const ask = (url: string) =>
 	fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(LOOKUP_MS) });

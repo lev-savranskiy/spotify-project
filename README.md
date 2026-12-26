@@ -15,7 +15,7 @@ Scout on Cloudflare Workers AI), side by side.
 
 ![An artist page: suggestions from real listeners beside suggestions from a language model](docs/artist.jpg)
 
-<img src="docs/phone.jpg" alt="The home and artist pages on a phone" width="500">
+![The home and artist pages on a phone](docs/phone.jpg)
 
 ## What you can do
 
@@ -31,9 +31,9 @@ I had not used it before, and wanted a real project to learn it on. It suited th
 
 | Feature                                               | Where it is used                                                                                                                             |
 | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Streaming from `load`**                             | The artist page appears at once. Each column is an un-awaited promise that fills in when its source answers, behind a skeleton (`{#await}`). |
+| **Streaming from** `load`                             | The artist page appears at once. Each column is an un-awaited promise that fills in when its source answers, behind a skeleton (`{#await}`). |
 | **Runes** (`$props`, `$state`, `$derived`, `$effect`) | Cross-column state, such as "both sources agree", without a state library.                                                                   |
-| **Server routes and `load`**                          | Keys and Spotify calls stay on the server. There is no separate API project.                                                                 |
+| **Server routes and** `load`                          | Keys and Spotify calls stay on the server. There is no separate API project.                                                                 |
 | **Scoped CSS**                                        | A Spotify-like dark theme for phone, tablet and desktop, with no UI kit.                                                                     |
 | **Attachments** (`{@attach}`)                         | Starts a song preview when its audio element appears.                                                                                        |
 | **Cloudflare adapter**                                | The same code runs locally and on Workers, with KV and AI bindings.                                                                          |
@@ -45,7 +45,7 @@ artist". It never searches or joins data, so a key-value store, the simplest kin
 enough.
 
 - **Fits the workload:** read often, written rarely. The free plan allows 100,000 reads a day
-  and 1 GB, and my library is under 1 MB.
+and 1 GB, and my library is under 1 MB.
 - **Nothing to run:** it is built into Workers, with no tables, migrations or separate account.
 - **Expiry built in:** results worth retrying delete themselves.
 
@@ -69,9 +69,9 @@ similar:llm:<Coldplay>  -> [ {Radiohead, link, picture, why: "..."}, ... ]
 The copies can drift apart:
 
 - One list was saved while Spotify search worked, so Radiohead has a picture and a direct link.
-  Another was saved while it was blocked, so it has only a "Search on Spotify" link.
+Another was saved while it was blocked, so it has only a "Search on Spotify" link.
 - The same mismatch once stopped a band found by both sources from being highlighted, because
-  one copy had a Spotify ID and the other did not. Bands are now matched by name.
+one copy had a Spotify ID and the other did not. Bands are now matched by name.
 
 With pointers, each band would be stored once:
 
@@ -99,10 +99,11 @@ Visitor opens a band
   │        ├─ under today's limit of 200 new lookups? ── no ──> "try tomorrow"
   │        │
   │        ├─ ListenBrainz column            LLM column
-  │        │    MusicBrainz: artist ID         facts: MusicBrainz tags,
-  │        │    ListenBrainz: similar          Wikipedia, Apple genre
-  │        │         │                         Llama 4 Scout: 10 names + reasons
-  │        │         └────────────┬────────────┘
+  │        │    artist ID: saved, or         facts: MusicBrainz tags,
+  │        │      asked of MusicBrainz         Wikipedia, Apple genre
+  │        │    ListenBrainz: similar        Llama 4 Scout: 10 names + reasons
+  │        │         │                            │
+  │        │         └────────────┬───────────────┘
   │        │                      v
   │        │        check every name with Spotify search
   │        │           │                        │
@@ -181,15 +182,16 @@ classDiagram
 
 ## Problems I had to solve
 
-| Problem                                                                                         | Solution                                                                                                    |
-| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| The free Workers plan allows 50 outgoing requests per request, too few to read a large library. | The library is read once, locally, then uploaded to KV. Visitors never touch my Spotify login.              |
-| Spotify blocked its API for about a day after a bulk picture download.                          | Pictures now come from the public oEmbed endpoint; search falls back to MusicBrainz and plain search links. |
-| The model guessed genres from a band's name.                                                    | It now gets genre tags and a description first, and every name it returns is checked.                       |
-| Strangers could use up the free AI allowance.                                                   | A daily cap, answers cached in KV, and visitors can only explore from a real band.                          |
-| The AI allowance is not reported to the app.                                                    | It is estimated from each call's token count and shown on the page.                                         |
-| Rendering about 1,500 bands risks the 10 ms CPU limit.                                          | 100 are rendered at first, the rest on request.                                                             |
-| Visitors misspell names.                                                                        | If nothing matches, the model proposes a spelling, which is then verified.                                  |
+| Problem                                                                                         | Solution                                                                                                                |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| The free Workers plan allows 50 outgoing requests per request, too few to read a large library. | The library is read once, locally, then uploaded to KV. Visitors never touch my Spotify login.                          |
+| Spotify blocked its API for about a day after a bulk picture download.                          | Pictures now come from the public oEmbed endpoint; search falls back to MusicBrainz and plain search links.             |
+| The model guessed genres from a band's name.                                                    | It now gets genre tags and a description first, and every name it returns is checked.                                   |
+| Strangers could use up the free AI allowance.                                                   | A daily cap, answers cached in KV, and visitors can only explore from a real band.                                      |
+| The AI allowance is not reported to the app.                                                    | It is estimated from each call's token count and shown on the page.                                                     |
+| Rendering about 1,500 bands risks the 10 ms CPU limit.                                          | 100 are rendered at first, the rest on request.                                                                         |
+| Visitors misspell names.                                                                        | If nothing matches, the model proposes a spelling, which is then verified.                                              |
+| MusicBrainz, which supplies the ID that ListenBrainz needs, is often busy.                      | IDs are looked up ahead of time, from Wikidata by exact Spotify ID and then from MusicBrainz, and saved with each band. |
 
 ## Continuous integration
 
@@ -213,12 +215,12 @@ own, so a failing check is a signal to fix or revert.
 - Calls to outside services have time limits, so a slow one cannot hold a page open.
 - Secrets live in Cloudflare and in an uncommitted `.dev.vars`.
 - Model output is treated as untrusted: parsed strictly, then verified.
-- The sync, picture and export routes answer 404 outside local development.
+- The sync, picture, ID and export routes answer 404 outside local development.
 
 ## Limitations
 
 - Visitors cannot connect their own Spotify: apps in development mode are limited to a few
-  approved accounts.
+approved accounts.
 - ListenBrainz has no similar artists for some newer or smaller bands.
 - The model can state wrong facts in its one-line reasons.
 - A preview can be missing, or belong to a different artist with the same name.
@@ -241,6 +243,7 @@ http://127.0.0.1:5173/login, and with the server still running:
 ```sh
 npm run sync       # read your followed bands and saved albums
 npm run pictures   # fetch band pictures (Apple album art as a fallback); safe to rerun
+npm run ids        # look up MusicBrainz IDs ahead of visitors; safe to rerun
 ```
 
 | Command         | What it does        |
@@ -257,5 +260,5 @@ Pushing to `main` deploys through Cloudflare Workers Builds.
 - [ ] Browser tests for the main journeys
 - [ ] Keep names and retry only the pictures after Spotify refuses
 
-Band data and pictures from Spotify, listening data from ListenBrainz and MusicBrainz, song
+Band data and pictures from Spotify, listening data from ListenBrainz and MusicBrainz, artist IDs also from Wikidata, song
 previews from Apple Music. Not affiliated with or endorsed by any of them.

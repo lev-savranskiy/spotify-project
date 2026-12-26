@@ -35,7 +35,8 @@ export interface Services {
 
 // the version changes when the question does, which leaves older answers behind
 const VERSION: Record<Source, string> = { listeners: 'v2', llm: 'v3' };
-const columnKey = (source: Source, id: string) => `similar:${source}:${VERSION[source]}:${id}`;
+export const columnKey = (source: Source, id: string) =>
+	`similar:${source}:${VERSION[source]}:${id}`;
 
 async function readColumn(store: KVNamespace, source: Source, id: string): Promise<Column | null> {
 	return store.get<Column>(columnKey(source, id), 'json');
@@ -51,7 +52,7 @@ export async function readSuggestions(store: KVNamespace, id: string): Promise<S
 }
 
 /** What can be shown when Spotify will not answer: the name, and where to search for it. */
-function unchecked({ name, match, why }: Candidate): Suggestion {
+export function unchecked({ name, match, why }: Candidate): Suggestion {
 	const url = `https://open.spotify.com/search/${encodeURIComponent(name)}`;
 	return { id: `name:${name}`, name, url, match, why, unchecked: true };
 }

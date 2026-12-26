@@ -21,6 +21,7 @@
 		"deploy": "cf deploy",
 		"pictures": "node scripts/pictures.js",
 		"ids": "node scripts/ids.js",
+		"nightly": "node scripts/nightly.js",
 		"sync": "node scripts/sync.js"
 	},
 	"devDependencies": {

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Formats the files being committed, so CI's formatting check cannot fail on them.
+# A file that is only partly staged is left alone, so unstaged edits stay out of the commit.
+PATH="$PATH:/usr/local/bin:/opt/homebrew/bin"
+
+git diff --cached --name-only --diff-filter=ACMR | while IFS= read -r file; do
+	if ! git diff --quiet -- "$file"; then
+		echo "pre-commit: $file has unstaged changes, not formatted"
+		continue
+	fi
+	./node_modules/.bin/prettier --write --ignore-unknown "$file" >/dev/null || exit 1
+	git add -- "$file"
+done

@@ -249,6 +249,8 @@ on a clean Linux machine:
 | Tests   | `npm test`      | Broken behaviour, with outside services stubbed |
 | Build   | `npm run build` | Anything that would stop a deploy               |
 
+A pre-commit hook in `.githooks` formats committed files, switched on by `npm install`.
+
 It needs no secrets. It reports, but does not block: Cloudflare builds the same push on its
 own, so a failing check is a signal to fix or revert.
 

@@ -2,8 +2,10 @@ export interface Band {
 	id: string;
 	name: string;
 	url: string;
-	/** Added once by the picture script; empty if Spotify has none. */
+	/** Added once by the picture script; empty if neither Spotify nor Apple has one. */
 	image?: string;
+	/** Apple was already asked for a fallback picture. */
+	appleTried?: boolean;
 }
 
 export interface AlbumBand extends Band {

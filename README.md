@@ -1,5 +1,7 @@
 # Lev's music taste
 
+[![Checks](https://github.com/lev-savranskiy/spotify-project/actions/workflows/check.yml/badge.svg)](https://github.com/lev-savranskiy/spotify-project/actions/workflows/check.yml)
+
 My Spotify library as a website. Pick a band I like and two very different sources suggest
 what to hear next: **real listening data** (ListenBrainz) and **a language model** (Llama 4
 Scout on Cloudflare Workers AI), side by side.
@@ -8,6 +10,12 @@ Scout on Cloudflare Workers AI), side by side.
 [Portfolio](https://lev.js.org) · [LinkedIn](https://www.linkedin.com/in/levsavranskiy)
 
 `SvelteKit` `Svelte 5` `TypeScript` `Cloudflare Workers` `KV` `Workers AI` `Vitest`
+
+![The home page: a profile header, a box to enter a band, and the followed artists](docs/home.jpg)
+
+![An artist page: suggestions from real listeners beside suggestions from a language model](docs/artist.jpg)
+
+<img src="docs/phone.jpg" alt="The home and artist pages on a phone" width="500">
 
 ## What you can do
 
@@ -183,9 +191,26 @@ classDiagram
 | Rendering about 1,500 bands risks the 10 ms CPU limit.                                          | 100 are rendered at first, the rest on request.                                                             |
 | Visitors misspell names.                                                                        | If nothing matches, the model proposes a spelling, which is then verified.                                  |
 
+## Continuous integration
+
+Every push and pull request runs [this GitHub Actions workflow](.github/workflows/check.yml)
+on a clean Linux machine:
+
+| Step    | Command         | Catches                                         |
+| ------- | --------------- | ----------------------------------------------- |
+| Install | `npm ci`        | A lock file that does not match `package.json`  |
+| Types   | `npm run check` | TypeScript and Svelte errors                    |
+| Lint    | `npm run lint`  | Formatting and code rules                       |
+| Tests   | `npm test`      | Broken behaviour, with outside services stubbed |
+| Build   | `npm run build` | Anything that would stop a deploy               |
+
+It needs no secrets. It reports, but does not block: Cloudflare builds the same push on its
+own, so a failing check is a signal to fix or revert.
+
 ## Security
 
 - Spotify login uses OAuth with PKCE and a `state` check, and only the owner is accepted.
+- Calls to outside services have time limits, so a slow one cannot hold a page open.
 - Secrets live in Cloudflare and in an uncommitted `.dev.vars`.
 - Model output is treated as untrusted: parsed strictly, then verified.
 - The sync, picture and export routes answer 404 outside local development.
@@ -215,7 +240,7 @@ http://127.0.0.1:5173/login, and with the server still running:
 
 ```sh
 npm run sync       # read your followed bands and saved albums
-npm run pictures   # fetch band pictures; safe to stop and run again
+npm run pictures   # fetch band pictures (Apple album art as a fallback); safe to rerun
 ```
 
 | Command         | What it does        |
@@ -229,7 +254,6 @@ Pushing to `main` deploys through Cloudflare Workers Builds.
 
 ## Next
 
-- [ ] Continuous integration running the checks on every push
 - [ ] Browser tests for the main journeys
 - [ ] Keep names and retry only the pictures after Spotify refuses
 

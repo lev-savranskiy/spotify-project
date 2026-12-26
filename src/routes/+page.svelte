@@ -71,7 +71,10 @@
 		{/if}
 	</form>
 
-	<p>The bands Lev follows and the ones whose albums Lev saved. Data from Spotify.</p>
+	<p>
+		The bands Lev follows and the ones whose albums Lev saved. Data from Spotify; where it has no
+		picture, an album cover from Apple Music.
+	</p>
 
 	{#if data.library}
 		{#if data.library.taste}<p><em>{data.library.taste}</em> <small>(written by AI)</small></p>{/if}

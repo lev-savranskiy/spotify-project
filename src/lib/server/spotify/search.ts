@@ -1,6 +1,7 @@
 /** Spotify search with an app token, so visitors never touch the owner's login. */
 import type { Artist } from '#lib/types.ts';
 import { normalize } from './known';
+import { LOOKUP_MS } from '../timeout';
 
 export async function appToken(
 	store: KVNamespace,
@@ -16,6 +17,7 @@ export async function appToken(
 
 	const response = await fetch('https://accounts.spotify.com/api/token', {
 		method: 'POST',
+		signal: AbortSignal.timeout(LOOKUP_MS),
 		headers: { Authorization: `Basic ${btoa(`${clientId}:${clientSecret}`)}` },
 		body: new URLSearchParams({ grant_type: 'client_credentials' })
 	});
@@ -32,7 +34,8 @@ export async function appToken(
 export async function findArtist(name: string, token: string): Promise<Artist | null> {
 	const query = new URLSearchParams({ q: name, type: 'artist', limit: '5' });
 	const response = await fetch(`https://api.spotify.com/v1/search?${query}`, {
-		headers: { Authorization: `Bearer ${token}` }
+		headers: { Authorization: `Bearer ${token}` },
+		signal: AbortSignal.timeout(LOOKUP_MS)
 	});
 	if (!response.ok) throw new Error(`Spotify search failed: ${response.status}`);
 	const data = await response.json<{

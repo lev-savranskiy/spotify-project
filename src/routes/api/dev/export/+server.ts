@@ -16,8 +16,13 @@ export const GET: RequestHandler = async () => {
 		} while (cursor);
 	}
 
-	const entries = await Promise.all(
-		keys.map(async (key) => ({ key, value: await env.STORE.get(key) }))
-	);
+	// a few at a time: the local server drops the connection if asked for hundreds at once
+	const entries: { key: string; value: string | null }[] = [];
+	for (let i = 0; i < keys.length; i += 20) {
+		const batch = keys
+			.slice(i, i + 20)
+			.map(async (key) => ({ key, value: await env.STORE.get(key) }));
+		entries.push(...(await Promise.all(batch)));
+	}
 	return json(entries.filter((entry) => entry.value !== null));
 };

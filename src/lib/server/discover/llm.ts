@@ -1,4 +1,5 @@
 /** The same question asked of a small free model on Workers AI. */
+import { SLOW_MS, withTimeout } from '../timeout';
 import { MODEL } from '#lib/model.ts';
 import { recordUsage, type Usage } from './allowance';
 import type { Background } from './background';
@@ -6,14 +7,15 @@ import type { Candidate } from './listenbrainz';
 import type { ArtistInfo } from './musicbrainz';
 
 async function ask(ai: Ai, store: KVNamespace, prompt: string, schema?: object): Promise<unknown> {
-	const result = (await ai.run(MODEL, {
+	const run = ai.run(MODEL, {
 		messages: [
 			{ role: 'system', content: 'You are a concise, factual music guide.' },
 			{ role: 'user', content: prompt }
 		],
 		max_tokens: 700,
 		...(schema && { response_format: { type: 'json_schema', json_schema: schema } })
-	})) as { response?: unknown; usage?: Usage };
+	});
+	const result = (await withTimeout(run, SLOW_MS)) as { response?: unknown; usage?: Usage };
 	// the count is extra: failing to save it must not lose the answer
 	await recordUsage(store, result.usage).catch((cause: unknown) => console.error(cause));
 	return result.response;

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { initials } from '#lib/initials.ts';
 	import type { AlbumBand, Band } from '#lib/types.ts';
 
 	let { title, bands }: { title: string; bands: (Band | AlbumBand)[] } = $props();
@@ -17,7 +18,7 @@
 				{#if band.image}
 					<img src={band.image} alt="" width="320" height="320" loading="lazy" />
 				{:else}
-					<span class="blank"></span>
+					<span class="blank" aria-hidden="true">{initials(band.name)}</span>
 				{/if}
 				<a class="name" href={resolve('/artist/[id]', { id: band.id })}>{band.name}</a>
 				<small>
@@ -72,6 +73,14 @@
 		object-fit: cover;
 		background: #333;
 		box-shadow: 0 8px 24px rgb(0 0 0 / 50%);
+	}
+
+	.blank {
+		display: grid;
+		place-items: center;
+		color: var(--muted);
+		font-size: 2.5rem;
+		font-weight: 700;
 	}
 
 	.name {

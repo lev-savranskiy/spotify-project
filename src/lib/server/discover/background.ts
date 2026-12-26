@@ -3,6 +3,7 @@
  * From Wikipedia and Apple's public catalogue search; neither needs a key.
  */
 import { normalize } from '../spotify/known';
+import { LOOKUP_MS } from '../timeout';
 
 export interface Background {
 	/** The opening of the artist's Wikipedia article. */
@@ -26,7 +27,10 @@ async function wikipedia(name: string): Promise<string | undefined> {
 		exsentences: '3',
 		exlimit: '5'
 	});
-	const response = await fetch(`https://en.wikipedia.org/w/api.php?${query}`, { headers: HEADERS });
+	const response = await fetch(`https://en.wikipedia.org/w/api.php?${query}`, {
+		headers: HEADERS,
+		signal: AbortSignal.timeout(LOOKUP_MS)
+	});
 	if (!response.ok) throw new Error(`Wikipedia failed: ${response.status}`);
 	const data = await response.json<{
 		query?: { pages: Record<string, { title: string; extract?: string }> };
@@ -41,7 +45,10 @@ async function wikipedia(name: string): Promise<string | undefined> {
 
 async function appleGenre(name: string): Promise<string | undefined> {
 	const query = new URLSearchParams({ term: name, entity: 'musicArtist', limit: '5' });
-	const response = await fetch(`https://itunes.apple.com/search?${query}`, { headers: HEADERS });
+	const response = await fetch(`https://itunes.apple.com/search?${query}`, {
+		headers: HEADERS,
+		signal: AbortSignal.timeout(LOOKUP_MS)
+	});
 	if (!response.ok) throw new Error(`Apple search failed: ${response.status}`);
 	const { results } = await response.json<{
 		results: { artistName: string; primaryGenreName?: string }[];

@@ -1,5 +1,6 @@
 /** What MusicBrainz knows about an artist: the ID ListenBrainz needs, and genre hints for the LLM. */
 import { normalize } from '../spotify/known';
+import { LOOKUP_MS } from '../timeout';
 
 export interface ArtistInfo {
 	id: string;
@@ -13,6 +14,9 @@ export interface ArtistInfo {
 
 const HEADERS = { 'User-Agent': 'spotify-project/0.0.1' };
 
+const ask = (url: string) =>
+	fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(LOOKUP_MS) });
+
 /** Null if MusicBrainz has no artist of this name. Throws if it cannot be asked. */
 export async function lookupArtist(name: string, pause = 1100): Promise<ArtistInfo | null> {
 	const query = new URLSearchParams({
@@ -21,11 +25,11 @@ export async function lookupArtist(name: string, pause = 1100): Promise<ArtistIn
 		fmt: 'json'
 	});
 	const url = `https://musicbrainz.org/ws/2/artist?${query}`;
-	let response = await fetch(url, { headers: HEADERS });
+	let response = await ask(url);
 	// MusicBrainz allows one request a second and answers 503 when busy
 	for (let attempt = 1; response.status === 503 && attempt <= 3; attempt++) {
 		await new Promise((done) => setTimeout(done, pause * attempt));
-		response = await fetch(url, { headers: HEADERS });
+		response = await ask(url);
 	}
 	if (!response.ok) throw new Error(`MusicBrainz failed: ${response.status}`);
 

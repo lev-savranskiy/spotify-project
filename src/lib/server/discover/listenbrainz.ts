@@ -2,6 +2,8 @@
  * Similar artists according to what ListenBrainz users play. Free, no key.
  * ListenBrainz identifies artists by MusicBrainz ID.
  */
+import { SLOW_MS } from '../timeout';
+
 export interface Candidate {
 	name: string;
 	/** Similarity from 0 to 1, relative to the closest artist. */
@@ -20,7 +22,8 @@ export async function listenersSimilar(mbid: string): Promise<Candidate[]> {
 		algorithm: ALGORITHM
 	});
 	const response = await fetch(`https://labs.api.listenbrainz.org/similar-artists/json?${query}`, {
-		headers: HEADERS
+		headers: HEADERS,
+		signal: AbortSignal.timeout(SLOW_MS)
 	});
 	if (!response.ok) throw new Error(`ListenBrainz failed: ${response.status}`);
 	const found = await response.json<{ name: string; score: number }[]>();

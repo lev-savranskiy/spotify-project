@@ -1,6 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
-import { createSession, SESSION_COOKIE, SESSION_SECONDS } from '#lib/server/session.ts';
 import { exchangeCode, fetchUserId } from '#lib/server/spotify/auth.ts';
 import type { RequestHandler } from './$types';
 
@@ -35,12 +34,5 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	}
 
 	await env.STORE.put('refresh_token', tokens.refreshToken);
-	cookies.set(SESSION_COOKIE, await createSession(env.SESSION_SECRET), {
-		path: '/',
-		httpOnly: true,
-		sameSite: 'lax',
-		secure: url.protocol === 'https:',
-		maxAge: SESSION_SECONDS
-	});
 	redirect(302, '/');
 };

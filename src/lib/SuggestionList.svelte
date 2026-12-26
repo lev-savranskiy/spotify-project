@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { normalize } from '#lib/normalize.ts';
 	import PreviewButton from '#lib/PreviewButton.svelte';
 	import type { Suggestion } from '#lib/types.ts';
 	import { withoutName } from '#lib/why.ts';
@@ -15,14 +16,14 @@
 		path: string[];
 		/** Query to carry on to the next page */
 		keep: string;
-		/** IDs that both sources suggested */
+		/** Normalized names that both sources suggested */
 		agreed: Set<string>;
 	} = $props();
 </script>
 
 <ul>
 	{#each suggestions as artist (artist.id)}
-		<li class={{ agreed: agreed.has(artist.id) }}>
+		<li class={{ agreed: agreed.has(normalize(artist.name)) }}>
 			{#if artist.image}<img src={artist.image} alt="" width="64" height="64" />{/if}
 			<div>
 				{#if path.length <= 5 && !artist.unchecked}
@@ -37,7 +38,7 @@
 					<span class="owned" title="In Lev's library" aria-label="In Lev's library">♥</span>
 				{/if}
 				{#if artist.match !== undefined}<small>match {Math.round(artist.match * 100)}%</small>{/if}
-				{#if agreed.has(artist.id)}<small>in both</small>{/if}
+				{#if agreed.has(normalize(artist.name))}<small>in both</small>{/if}
 				{#if artist.why}<p>{withoutName(artist.why, artist.name)}</p>{/if}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
 				<a class="spotify" href={artist.url} target="_blank" rel="noreferrer">

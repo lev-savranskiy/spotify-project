@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { MODEL_DOCS, MODEL_NAME } from '#lib/model.ts';
+	import { normalize } from '#lib/normalize.ts';
 	import Skeleton from '#lib/Skeleton.svelte';
 	import SuggestionList from '#lib/SuggestionList.svelte';
 	import type { Artist, Band, Column } from '#lib/types.ts';
@@ -45,10 +46,13 @@
 		});
 		void Promise.all([listeners, llm]).then(([a, b]) => {
 			if (!current) return;
-			const ids = new Set(b.suggestions.map((s) => s.id));
-			agreed = new Set(a.suggestions.filter((s) => ids.has(s.id)).map((s) => s.id));
+			// by name: one column may have the Spotify ID while the other was saved without it
+			const names = new Set(b.suggestions.map((s) => normalize(s.name)));
+			agreed = new Set(
+				a.suggestions.map((s) => normalize(s.name)).filter((name) => names.has(name))
+			);
 			const all = [...a.suggestions, ...b.suggestions];
-			const unique = [...new Map(all.map((s) => [s.id, s])).values()];
+			const unique = [...new Map(all.map((s) => [normalize(s.name), s])).values()];
 			shared = { owned: unique.filter((s) => s.owned).length, total: unique.length };
 			if (surprise) pick = all[Math.floor(Math.random() * all.length)];
 		});
@@ -115,8 +119,10 @@
 			{:then column}
 				{#if column.limited}
 					<p>Today's free lookups are used up. Try again tomorrow.</p>
+				{:else if column.busy}
+					<p>MusicBrainz, which tells us the artist's ID, is busy. Reload in a minute.</p>
 				{:else if column.failed}
-					<p>ListenBrainz has nothing for this artist or is unavailable.</p>
+					<p>ListenBrainz is unavailable right now. Reload in a minute.</p>
 				{:else if column.found === 0}
 					<p>ListenBrainz has no list of similar artists for {data.artist.name} yet.</p>
 				{:else if !column.suggestions.length}

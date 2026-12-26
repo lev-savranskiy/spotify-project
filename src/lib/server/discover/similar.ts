@@ -96,8 +96,18 @@ export async function findColumn(source: Source, band: Band, services: Services)
 			const info = await about().catch(() => null);
 			candidates = await llmSimilar(ai, store, band.name, info, await background());
 		} else {
-			const info = await about();
-			if (info) candidates = await listenersSimilar(info.id);
+			// a remembered ID spares a request to MusicBrainz, which often refuses
+			let mbid = await store.get(`mbid:${band.id}`);
+			if (!mbid) {
+				try {
+					mbid = (await about())?.id ?? null;
+				} catch (cause) {
+					console.error(cause);
+					return { suggestions: [], dropped: 0, failed: true, busy: true };
+				}
+				if (mbid) await store.put(`mbid:${band.id}`, mbid);
+			}
+			if (mbid) candidates = await listenersSimilar(mbid);
 		}
 		const suggestions = await verify(candidates, token);
 		const column = { suggestions, dropped: candidates.length - suggestions.length, failed: false };

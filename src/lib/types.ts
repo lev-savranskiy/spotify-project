@@ -43,6 +43,8 @@ export interface Column {
 	found?: number;
 	/** Today's allowance of new lookups is used up. */
 	limited?: boolean;
+	/** MusicBrainz, which supplies the ID, would not answer. */
+	busy?: boolean;
 }
 
 export type Source = 'listeners' | 'llm';

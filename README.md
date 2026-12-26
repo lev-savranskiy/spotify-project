@@ -1,51 +1,237 @@
-# spotify-project
+# Lev's music taste
 
-A portfolio project: it shows my favourite bands from Spotify and will suggest music I don't know yet.
+My Spotify library as a website. Pick a band I like and two very different sources suggest
+what to hear next: **real listening data** (ListenBrainz) and **a language model** (Llama 4
+Scout on Cloudflare Workers AI), side by side.
 
-**Live:** https://spotify-project.levsavranskiy.workers.dev
+**[Live demo](https://spotify-project.levsavranskiy.workers.dev)** ·
+[Portfolio](https://lev.js.org) · [LinkedIn](https://www.linkedin.com/in/levsavranskiy)
 
-Built with SvelteKit (Svelte 5, TypeScript) and hosted on Cloudflare Workers.
+`SvelteKit` `Svelte 5` `TypeScript` `Cloudflare Workers` `KV` `Workers AI` `Vitest`
 
-## Compare your taste
+## What you can do
 
-Visitors type a band on the home page. The suggestions mark, with ♥, the bands already in my
-library. Band pictures are fetched once with `npm run pictures`. To read the library again, log in locally and run
-`npm run sync`. Both need `npm run dev` running; the live site has no sync.
+- Browse the bands I follow and the ones whose albums I saved.
+- Open a band and compare the two suggestion columns. Names found by both are highlighted.
+- Play a 30-second preview of a suggested artist.
+- Type **your own** band, typos included, and see how your taste overlaps with mine (♥).
+- Follow suggestions from band to band, with a breadcrumb back, or press **Surprise me**.
 
-## Run locally
+## Why SvelteKit
 
-Needs Node 22.19 or newer.
+I had not used it before, and wanted a real project to learn it on. It suited this one:
+
+| Feature                                               | Where it is used                                                                                                                             |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Streaming from `load`**                             | The artist page appears at once. Each column is an un-awaited promise that fills in when its source answers, behind a skeleton (`{#await}`). |
+| **Runes** (`$props`, `$state`, `$derived`, `$effect`) | Cross-column state, such as "both sources agree", without a state library.                                                                   |
+| **Server routes and `load`**                          | Keys and Spotify calls stay on the server. There is no separate API project.                                                                 |
+| **Scoped CSS**                                        | A Spotify-like dark theme for phone, tablet and desktop, with no UI kit.                                                                     |
+| **Attachments** (`{@attach}`)                         | Starts a song preview when its audio element appears.                                                                                        |
+| **Cloudflare adapter**                                | The same code runs locally and on Workers, with KV and AI bindings.                                                                          |
+
+## Why Cloudflare KV
+
+The app saves whole answers and reads them back by one key, such as "the suggestions for this
+artist". It never searches or joins data, so a key-value store, the simplest kind of NoSQL, is
+enough.
+
+- **Fits the workload:** read often, written rarely. The free plan allows 100,000 reads a day
+  and 1 GB, and my library is under 1 MB.
+- **Nothing to run:** it is built into Workers, with no tables, migrations or separate account.
+- **Expiry built in:** results worth retrying delete themselves.
+
+| Trade-off                           | What it means here                                                     |
+| ----------------------------------- | ---------------------------------------------------------------------- |
+| 1,000 writes a day on the free plan | Heavy traffic could reach it, as each new lookup writes a few entries. |
+| Eventual consistency                | A change can take a minute or more to reach other locations.           |
+| No atomic counters                  | The daily limit and the AI allowance estimate are approximate.         |
+| No queries                          | The library is one value, read whole.                                  |
+
+### Downside: the same band is stored many times
+
+Each saved list holds a full copy of every band in it, not a pointer. If Radiohead is suggested
+for both Muse and Coldplay, there are two records:
+
+```
+similar:llm:<Muse>      -> [ {Radiohead, link, picture, why: "..."}, ... ]
+similar:llm:<Coldplay>  -> [ {Radiohead, link, picture, why: "..."}, ... ]
+```
+
+The copies can drift apart:
+
+- One list was saved while Spotify search worked, so Radiohead has a picture and a direct link.
+  Another was saved while it was blocked, so it has only a "Search on Spotify" link.
+- The same mismatch once stopped a band found by both sources from being highlighted, because
+  one copy had a Spotify ID and the other did not. Bands are now matched by name.
+
+With pointers, each band would be stored once:
+
+```
+artist:<Radiohead>      -> {Radiohead, link, picture}
+similar:llm:<Muse>      -> [ {<Radiohead>, why: "..."}, ... ]
+similar:llm:<Coldplay>  -> [ {<Radiohead>, why: "..."}, ... ]
+```
+
+I kept copies because a list then takes one read instead of about eleven, saving it takes no
+extra writes (the scarce part of the free plan), and the repeated bytes are tiny next to the
+1 GB allowance. If the app grew, two tables and a join in D1 would be the natural design.
+
+**Alternatives:** D1 (SQL) if I add search or history, Durable Objects for exact counters. R2 is
+for files, and I link to pictures without storing them. A document database such as MongoDB
+would add a second service for searches the app does not make.
+
+## How a suggestion is made
+
+```
+Visitor opens a band
+  │
+  ├─ Saved in KV? ── yes ──> show it
+  │        │ no
+  │        ├─ under today's limit of 200 new lookups? ── no ──> "try tomorrow"
+  │        │
+  │        ├─ ListenBrainz column            LLM column
+  │        │    MusicBrainz: artist ID         facts: MusicBrainz tags,
+  │        │    ListenBrainz: similar          Wikipedia, Apple genre
+  │        │         │                         Llama 4 Scout: 10 names + reasons
+  │        │         └────────────┬────────────┘
+  │        │                      v
+  │        │        check every name with Spotify search
+  │        │           │                        │
+  │        │        answers                  refuses (quota)
+  │        │           │                        │
+  │        │   picture + link;           name + search link,
+  │        │   unknown names dropped     kept for 6 hours
+  │        │           └───────────┬────────────┘
+  │        │                       v
+  │        └───────────────── save in KV
+  v
+Hide the bands I already have (or mark them ♥ for a visitor comparing tastes)
+```
+
+## UML: opening a band
+
+```mermaid
+sequenceDiagram
+    actor V as Visitor
+    participant P as SvelteKit on Workers
+    participant KV as Cloudflare KV
+    participant LB as MusicBrainz and ListenBrainz
+    participant AI as Workers AI
+    participant S as Spotify search
+
+    V->>P: GET /artist/{id}
+    P->>KV: read library and saved columns
+    P-->>V: page shell with skeletons
+    par listeners column
+        P->>LB: artist ID, then similar artists
+        P->>S: verify names
+        P-->>V: stream column
+    and LLM column
+        P->>AI: prompt with facts about the artist
+        P->>S: verify names
+        P-->>V: stream column
+    end
+    P->>KV: save both columns
+```
+
+## UML: data model
+
+```mermaid
+classDiagram
+    class Band {
+        +string id
+        +string name
+        +string url
+        +string image
+    }
+    class AlbumBand {
+        +number albums
+    }
+    class Suggestion {
+        +number match
+        +string why
+        +boolean owned
+        +boolean unchecked
+    }
+    class Library {
+        +string syncedAt
+        +string taste
+    }
+    class Column {
+        +number dropped
+        +number found
+        +boolean failed
+        +boolean limited
+    }
+    Band <|-- AlbumBand
+    Band <|-- Suggestion
+    Library o-- Band : followed
+    Library o-- AlbumBand : fromAlbums
+    Column o-- Suggestion : suggestions
+```
+
+## Problems I had to solve
+
+| Problem                                                                                         | Solution                                                                                                    |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| The free Workers plan allows 50 outgoing requests per request, too few to read a large library. | The library is read once, locally, then uploaded to KV. Visitors never touch my Spotify login.              |
+| Spotify blocked its API for about a day after a bulk picture download.                          | Pictures now come from the public oEmbed endpoint; search falls back to MusicBrainz and plain search links. |
+| The model guessed genres from a band's name.                                                    | It now gets genre tags and a description first, and every name it returns is checked.                       |
+| Strangers could use up the free AI allowance.                                                   | A daily cap, answers cached in KV, and visitors can only explore from a real band.                          |
+| The AI allowance is not reported to the app.                                                    | It is estimated from each call's token count and shown on the page.                                         |
+| Rendering about 1,500 bands risks the 10 ms CPU limit.                                          | 100 are rendered at first, the rest on request.                                                             |
+| Visitors misspell names.                                                                        | If nothing matches, the model proposes a spelling, which is then verified.                                  |
+
+## Security
+
+- Spotify login uses OAuth with PKCE and a `state` check, and only the owner is accepted.
+- Secrets live in Cloudflare and in an uncommitted `.dev.vars`.
+- Model output is treated as untrusted: parsed strictly, then verified.
+- The sync, picture and export routes answer 404 outside local development.
+
+## Limitations
+
+- Visitors cannot connect their own Spotify: apps in development mode are limited to a few
+  approved accounts.
+- ListenBrainz has no similar artists for some newer or smaller bands.
+- The model can state wrong facts in its one-line reasons.
+- A preview can be missing, or belong to a different artist with the same name.
+
+## Run it locally
+
+Needs Node 22.19 or newer, and a [Spotify app](https://developer.spotify.com/dashboard) with
+the redirect URI `http://127.0.0.1:5173/callback`.
 
 ```sh
 npm install
+cp .dev.vars.example .dev.vars   # then fill it in
+npx cf auth login                # for the LLM, with REMOTE_AI=true
 npm run dev
 ```
 
-## Settings
+To use your own app, change `SPOTIFY_CLIENT_ID` in `cloudflare.config.ts`. Then log in at
+http://127.0.0.1:5173/login, and with the server still running:
 
-Copy `.dev.vars.example` to `.dev.vars` and fill it in. It needs a Spotify app and,
-for the LLM locally,
-`npx cf auth login` with `REMOTE_AI=true`.
+```sh
+npm run sync       # read your followed bands and saved albums
+npm run pictures   # fetch band pictures; safe to stop and run again
+```
 
-## How similar artists work
+| Command         | What it does        |
+| --------------- | ------------------- |
+| `npm run check` | Type-check          |
+| `npm run lint`  | Prettier and ESLint |
+| `npm test`      | Unit tests          |
+| `npm run build` | Production build    |
 
-Click a band: ListenBrainz (real listening data, no key needed) and an LLM each suggest artists. Every name is checked with Spotify
-search, so invented ones drop out, and bands I already have are hidden. Results are cached in
-KV for a week.
+Pushing to `main` deploys through Cloudflare Workers Builds.
 
-## Scripts
+## Next
 
-| Command          | What it does                   |
-| ---------------- | ------------------------------ |
-| `npm run check`  | Type-check                     |
-| `npm run lint`   | Prettier and ESLint            |
-| `npm test`       | Unit tests                     |
-| `npm run build`  | Production build               |
-| `npm run deploy` | Build and deploy to Cloudflare |
+- [ ] Continuous integration running the checks on every push
+- [ ] Browser tests for the main journeys
+- [ ] Keep names and retry only the pictures after Spotify refuses
 
-## Roadmap
-
-- [x] SvelteKit app on Cloudflare Workers
-- [x] Spotify login (PKCE), owner only
-- [x] Followed bands and bands from saved albums
-- [x] Similar artists: ListenBrainz against a free LLM (Workers AI)
+Band data and pictures from Spotify, listening data from ListenBrainz and MusicBrainz, song
+previews from Apple Music. Not affiliated with or endorsed by any of them.

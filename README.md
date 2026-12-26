@@ -103,31 +103,40 @@ would add a second service for searches the app does not make.
 
 ## How a suggestion is made
 
+Each column is made and saved on its own, the same way:
+
 ```
 Visitor opens a band
   │
-  ├─ Saved in KV? ── yes ──> show it
-  │        │ no
-  │        ├─ under today's limit of 200 new lookups? ── no ──> "try tomorrow"
-  │        │
-  │        ├─ ListenBrainz column            LLM column
-  │        │    artist ID: saved, or         facts: MusicBrainz tags,
-  │        │      asked of MusicBrainz         Wikipedia, Apple genre
-  │        │    ListenBrainz: similar        Llama 4 Scout: 10 names + reasons
-  │        │         │                            │
-  │        │         └────────────┬───────────────┘
-  │        │                      v
-  │        │        check every name with Spotify search
-  │        │           │                        │
-  │        │        answers                  refuses (quota)
-  │        │           │                        │
-  │        │   picture + link;           name + search link,
-  │        │   unknown names dropped     kept for 6 hours
-  │        │           └───────────┬────────────┘
-  │        │                       v
-  │        └───────────────── save in KV
-  v
-Hide the bands I already have (or mark them ♥ for a visitor comparing tastes)
+  ├─ Column saved in KV? ── yes ──────────────────────────────────┐
+  │     no                                                        │
+  ├─ Under 200 lookups today? ── no ──> "try tomorrow"            │
+  │     yes   (a new band uses two: one per column)               │
+  │                                                               │
+  │   ListenBrainz column             LLM column                  │
+  │   artist ID:                      facts about the artist:     │
+  │     saved with the band,            genres and country        │
+  │     or asked of MusicBrainz         (saved or MusicBrainz),   │
+  │        │                            Wikipedia, Apple genre    │
+  │        v                                 │                    │
+  │   ListenBrainz: similar artists          v                    │
+  │        │                          Llama 4 Scout:              │
+  │        │                          10 names with reasons       │
+  │        └──────────────┬──────────────────┘                    │
+  │                       v                                       │
+  │         Check every name with Spotify search                  │
+  │            │                          │                       │
+  │         answers                  refuses (quota)              │
+  │            │                          │                       │
+  │    picture and link;           name and search link           │
+  │    unknown names dropped              │                       │
+  │            │                          │                       │
+  │    save for good               save for 6 hours               │
+  │    (7 days if empty)                  │                       │
+  │            └────────────┬─────────────┘                       │
+  │                         v                                     │
+  └──────────> Hide the bands I have, or mark them ♥ <────────────┘
+               for a visitor comparing tastes
 ```
 
 ## UML: opening a band
@@ -142,32 +151,63 @@ sequenceDiagram
     participant S as Spotify search
 
     V->>P: GET /artist/{id}
-    P->>KV: read library and saved columns
-    P-->>V: page shell with skeletons
+    P->>KV: read library
+    P-->>V: page HTML with skeletons
     par listeners column
-        P->>LB: artist ID, then similar artists
-        P->>S: verify names
-        P-->>V: stream column
+        P->>KV: saved column?
+        alt not saved
+            P->>LB: similar artists for the saved ID
+            P->>S: verify names
+            P->>KV: save column
+        end
+        P-->>V: stream column data
+        P->>AI: why would a fan like these (first time only)
+        P-->>V: stream reasons
     and LLM column
-        P->>AI: prompt with facts about the artist
-        P->>S: verify names
-        P-->>V: stream column
+        P->>KV: saved column?
+        alt not saved
+            P->>KV: saved genres and country
+            P->>AI: prompt with facts about the artist
+            P->>S: verify names
+            P->>KV: save column
+        end
+        P-->>V: stream column data
     end
-    P->>KV: save both columns
+    Note over V: Svelte turns the data into cards
 ```
 
 ## UML: data model
 
+KV does not enforce a schema. These shapes are the TypeScript types in
+[types.ts](src/lib/types.ts).
+
 ```mermaid
 classDiagram
+    class Library {
+        +string syncedAt
+        +string taste
+    }
     class Band {
         +string id
         +string name
         +string url
         +string image
+        +string mbid
+        +boolean appleTried
     }
     class AlbumBand {
         +number albums
+    }
+    class Facts {
+        +string[] tags
+        +string area
+    }
+    class Column {
+        +number dropped
+        +number found
+        +boolean failed
+        +boolean limited
+        +boolean busy
     }
     class Suggestion {
         +number match
@@ -175,20 +215,11 @@ classDiagram
         +boolean owned
         +boolean unchecked
     }
-    class Library {
-        +string syncedAt
-        +string taste
-    }
-    class Column {
-        +number dropped
-        +number found
-        +boolean failed
-        +boolean limited
-    }
     Band <|-- AlbumBand
     Band <|-- Suggestion
     Library o-- Band : followed
     Library o-- AlbumBand : fromAlbums
+    Band "1" ..> "0..1" Facts : by Spotify ID
     Column o-- Suggestion : suggestions
 ```
 

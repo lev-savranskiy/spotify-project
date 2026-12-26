@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import PreviewButton from '#lib/PreviewButton.svelte';
 	import type { Suggestion } from '#lib/types.ts';
 	import { withoutName } from '#lib/why.ts';
 
@@ -24,7 +25,7 @@
 		<li class={{ agreed: agreed.has(artist.id) }}>
 			{#if artist.image}<img src={artist.image} alt="" width="64" height="64" />{/if}
 			<div>
-				{#if path.length <= 5}
+				{#if path.length <= 5 && !artist.unchecked}
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() plus a query -->
 					<a href={`${resolve('/artist/[id]', { id: artist.id })}?from=${path.join(',')}${keep}`}>
 						<strong>{artist.name}</strong>
@@ -39,7 +40,10 @@
 				{#if agreed.has(artist.id)}<small>in both</small>{/if}
 				{#if artist.why}<p>{withoutName(artist.why, artist.name)}</p>{/if}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
-				<a class="spotify" href={artist.url} target="_blank" rel="noreferrer">Open in Spotify</a>
+				<a class="spotify" href={artist.url} target="_blank" rel="noreferrer">
+					{artist.unchecked ? 'Search on Spotify' : 'Open in Spotify'}
+				</a>
+				<PreviewButton name={artist.name} />
 			</div>
 		</li>
 	{/each}
@@ -47,6 +51,7 @@
 
 <style>
 	ul {
+		margin: 0 -0.5rem;
 		padding: 0;
 		list-style: none;
 	}
@@ -56,28 +61,50 @@
 		gap: 0.75rem;
 		padding: 0.5rem;
 		border-radius: 0.5rem;
+		overflow-wrap: anywhere;
+	}
+
+	li:hover {
+		background: var(--hover);
 	}
 
 	li.agreed {
-		background: #e8f7ee;
+		background: rgb(30 215 96 / 12%);
+	}
+
+	li > div {
+		flex: 1;
+		min-width: 0;
 	}
 
 	img {
+		flex: none;
+		width: 56px;
+		height: 56px;
 		border-radius: 50%;
 		object-fit: cover;
 	}
 
 	.owned {
-		color: #1db954;
+		color: var(--green);
 	}
 
 	p {
 		margin: 0.25rem 0;
+		color: var(--muted);
+		font-size: 0.9rem;
 	}
 
 	small,
 	.spotify {
-		color: #666;
+		color: var(--muted);
 		font-size: 0.8rem;
+	}
+
+	@media (min-width: 768px) {
+		img {
+			width: 64px;
+			height: 64px;
+		}
 	}
 </style>

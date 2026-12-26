@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Library } from '#lib/types.ts';
 import { findArtist } from '../spotify/search';
+import { findBackground } from './background';
 import { listenersSimilar } from './listenbrainz';
 import { describe as facts, parseArtists } from './llm';
 import { markOwned, onlyNew, withoutRepeats } from './match';
 import { lookupArtist } from './musicbrainz';
-import { findColumn } from './similar';
+import { findColumn, listenersPage } from './similar';
 import { resolveTrail } from './trail';
+import { findTyped } from './visitor';
 
 const band = (id: string, name: string) => ({ id, name, url: `https://example.test/${id}` });
 
@@ -82,7 +84,7 @@ describe('lookupArtist', () => {
 
 		const info = await lookupArtist('Muse');
 
-		expect(info).toEqual({ id: 'mbid', tags: ['rock', 'pop'], area: 'Devon' });
+		expect(info).toEqual({ id: 'mbid', name: 'Muse', tags: ['rock', 'pop'], area: 'Devon' });
 		expect(facts(info)).toContain('genres: rock, pop; from: Devon');
 	});
 
@@ -118,7 +120,8 @@ describe('findColumn', () => {
 			store,
 			ai,
 			token: 't',
-			about: () => Promise.resolve(null)
+			about: () => Promise.resolve(null),
+			background: () => Promise.resolve({})
 		});
 
 		expect(column).toEqual({ suggestions: [], dropped: 0, failed: true });
@@ -143,4 +146,88 @@ it('does not repeat a followed band under saved albums', () => {
 		syncedAt: ''
 	});
 	expect(listed.fromAlbums).toEqual([air]);
+});
+
+it('takes a description only from an article about that artist', async () => {
+	const pages = {
+		1: { title: 'Oasis (band)', extract: 'An English rock band.' },
+		2: { title: 'Adi Oasis', extract: 'A singer who fuses soul and funk.' }
+	};
+	vi.stubGlobal('fetch', (url: string) =>
+		Promise.resolve(
+			Response.json(url.includes('wikipedia') ? { query: { pages } } : { results: [] })
+		)
+	);
+
+	expect(await findBackground('Adi Oasis')).toEqual({
+		summary: 'A singer who fuses soul and funk.',
+		genre: undefined
+	});
+});
+
+describe('listenersPage', () => {
+	const memory = () => {
+		const saved = new Map<string, string>();
+		return {
+			get: (key: string) => Promise.resolve(saved.get(key) ?? null),
+			put: (key: string, value: string) => Promise.resolve(void saved.set(key, value))
+		} as unknown as KVNamespace;
+	};
+
+	it('links the artist and asks MusicBrainz only once', async () => {
+		const about = vi.fn(() => Promise.resolve({ id: 'abc', name: 'Muse', tags: [] }));
+		const services = { store: memory(), about };
+		await listenersPage(band('1', 'Muse'), services);
+		expect(await listenersPage(band('1', 'Muse'), services)).toBe(
+			'https://listenbrainz.org/artist/abc/'
+		);
+		expect(about).toHaveBeenCalledOnce();
+	});
+
+	it('falls back to the front page when the artist cannot be looked up', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const about = () => Promise.reject(new Error('busy'));
+		expect(await listenersPage(band('1', 'Muse'), { store: memory(), about })).toBe(
+			'https://listenbrainz.org/'
+		);
+	});
+});
+
+describe('findTyped', () => {
+	const refused = () => Promise.reject(new Error('429'));
+	const nobody = () => Promise.resolve(null);
+	const correct = nobody;
+
+	it('uses a saved band without asking anyone, whatever the accents', async () => {
+		const own = [band('7', 'M\u00f6tley Cr\u00fce')];
+		const spotify = vi.fn(nobody);
+		expect(
+			(await findTyped('motley crue', { own, spotify, musicbrainz: nobody, correct }))?.id
+		).toBe('7');
+		expect(spotify).not.toHaveBeenCalled();
+	});
+
+	it('falls back to MusicBrainz when Spotify refuses', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const musicbrainz = () => Promise.resolve({ id: 'x', name: 'Guns N\u2019 Roses', tags: [] });
+		const found = await findTyped("guns n' roses", {
+			own: [],
+			spotify: refused,
+			musicbrainz,
+			correct
+		});
+		expect(found).toMatchObject({ id: 'name-guns-n-roses', name: 'Guns N\u2019 Roses' });
+		expect(
+			await findTyped('qqqq', { own: [], spotify: refused, musicbrainz: nobody, correct })
+		).toBeNull();
+	});
+
+	it('corrects a typo, but only to a name that can be found', async () => {
+		const own = [band('7', 'Portishead')];
+		const sources = { own, spotify: nobody, musicbrainz: nobody };
+		const fixed = () => Promise.resolve('Portishead');
+		expect((await findTyped('portished', { ...sources, correct: fixed }))?.id).toBe('7');
+		const invented = () => Promise.resolve('The Imaginaries');
+		expect(await findTyped('portished', { ...sources, correct: invented })).toBeNull();
+	});
 });

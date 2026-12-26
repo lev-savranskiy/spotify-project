@@ -12,15 +12,13 @@ const library = (): Library => ({
 });
 
 test('asks once per band and fills both lists', async () => {
-	const request = vi.fn(() =>
-		Promise.resolve(Response.json({ images: [{ url: 'large' }, { url: 'small' }] }))
-	);
+	const request = vi.fn(() => Promise.resolve(Response.json({ thumbnail_url: 'thumb' })));
 	vi.stubGlobal('fetch', request);
 	const data = library();
 
-	expect(await addPictures(data, 'token', 10, 0)).toEqual({ remaining: 0 });
+	expect(await addPictures(data, 10, 0)).toEqual({ remaining: 0 });
 	expect(request).toHaveBeenCalledTimes(2);
-	expect(data.fromAlbums[0].image).toBe('small');
+	expect(data.fromAlbums[0].image).toBe('thumb');
 });
 
 test('stops when Spotify asks to wait', async () => {
@@ -29,5 +27,5 @@ test('stops when Spotify asks to wait', async () => {
 		vi.fn(() => Promise.resolve(new Response('', { status: 429, headers: { 'Retry-After': '7' } })))
 	);
 
-	expect(await addPictures(library(), 'token', 10, 0)).toEqual({ remaining: 2, retryAfter: 7 });
+	expect(await addPictures(library(), 10, 0)).toEqual({ remaining: 2, retryAfter: 7 });
 });

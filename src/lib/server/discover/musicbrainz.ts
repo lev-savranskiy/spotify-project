@@ -3,6 +3,8 @@ import { normalize } from '../spotify/known';
 
 export interface ArtistInfo {
 	id: string;
+	/** As MusicBrainz spells it. */
+	name: string;
 	/** Genre tags, the most used first. */
 	tags: string[];
 	/** Where the artist is from. */
@@ -41,5 +43,5 @@ export async function lookupArtist(name: string, pause = 1100): Promise<ArtistIn
 		.sort((a, b) => b.count - a.count)
 		.slice(0, 6)
 		.map((tag) => tag.name);
-	return { id: found.id, tags, area: found.area?.name };
+	return { id: found.id, name: found.name, tags, area: found.area?.name };
 }

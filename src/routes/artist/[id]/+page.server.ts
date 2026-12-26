@@ -1,8 +1,14 @@
 import { error } from '@sveltejs/kit';
 import { env } from 'cloudflare:workers';
+import { findBackground, type Background } from '#lib/server/discover/background.ts';
 import { neuronsLeft } from '#lib/server/discover/allowance.ts';
 import { markOwned, onlyNew, ownBands } from '#lib/server/discover/match.ts';
-import { findColumn, findReasons, readSuggestions } from '#lib/server/discover/similar.ts';
+import {
+	findColumn,
+	findReasons,
+	listenersPage,
+	readSuggestions
+} from '#lib/server/discover/similar.ts';
 import { lookupArtist, type ArtistInfo } from '#lib/server/discover/musicbrainz.ts';
 import { resolveTrail } from '#lib/server/discover/trail.ts';
 import { appToken, findArtist } from '#lib/server/spotify/search.ts';
@@ -46,7 +52,9 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	);
 	let info: Promise<ArtistInfo | null> | undefined;
 	const about = () => (info ??= lookupArtist(band.name));
-	const services = { store: env.STORE, ai: env.AI, token, about };
+	let hints: Promise<Background> | undefined;
+	const background = () => (hints ??= findBackground(band.name));
+	const services = { store: env.STORE, ai: env.AI, token, about, background };
 	const self = band.image ? null : await findArtist(band.name, token).catch(() => null);
 
 	// Not awaited: SvelteKit sends the page now and streams each promise when it resolves.
@@ -63,6 +71,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		trail,
 		surprise: url.searchParams.has('surprise'),
 		listeners,
+		listenersUrl: listenersPage(band, services),
 		llm,
 		reasons,
 		// read after this page's own AI calls, so they are counted

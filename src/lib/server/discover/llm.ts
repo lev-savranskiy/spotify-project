@@ -1,6 +1,7 @@
 /** The same question asked of a small free model on Workers AI. */
 import { MODEL } from '#lib/model.ts';
 import { recordUsage, type Usage } from './allowance';
+import type { Background } from './background';
 import type { Candidate } from './listenbrainz';
 import type { ArtistInfo } from './musicbrainz';
 
@@ -53,10 +54,12 @@ export function parseArtists(response: unknown): Candidate[] {
 }
 
 /** Facts to go with a name, which alone can mislead the model. */
-export function describe(info: ArtistInfo | null): string {
+export function describe(info: ArtistInfo | null, background: Background = {}): string {
+	const genres = [...(info?.tags ?? []), ...(background.genre ? [background.genre] : [])];
 	const facts = [
-		info?.tags.length ? `genres: ${info.tags.join(', ')}` : '',
-		info?.area ? `from: ${info.area}` : ''
+		genres.length ? `genres: ${genres.join(', ')}` : '',
+		info?.area ? `from: ${info.area}` : '',
+		background.summary ? `description: ${background.summary}` : ''
 	].filter(Boolean);
 	return facts.length ? ` What is known about them (${facts.join('; ')}).` : '';
 }
@@ -65,9 +68,10 @@ export async function llmSimilar(
 	ai: Ai,
 	store: KVNamespace,
 	artist: string,
-	info: ArtistInfo | null
+	info: ArtistInfo | null,
+	background: Background
 ): Promise<Candidate[]> {
-	const prompt = `List up to 10 real music artists similar to the artist "${artist}".${describe(info)} Stay within their genre and scene. Do not guess from the words in the name. If you do not know this artist and nothing above tells you their genre, return an empty list. For each artist, give one short sentence saying why, without starting it with their name.`;
+	const prompt = `List up to 10 real music artists similar to the artist "${artist}".${describe(info, background)} Stay within their genre and scene. Do not guess from the words in the name. If you do not know this artist and nothing above tells you their genre, return an empty list. For each artist, give one short sentence saying why, without starting it with their name.`;
 	const response = await ask(ai, store, prompt, LIST_SCHEMA);
 	const artists = parseArtists(response).slice(0, 10);
 	// an empty list is an honest answer; anything unreadable is a failure
@@ -88,9 +92,10 @@ export async function llmReasons(
 	store: KVNamespace,
 	artist: string,
 	info: ArtistInfo | null,
+	background: Background,
 	names: string[]
 ): Promise<Candidate[]> {
-	const prompt = `For each of these artists, give one short sentence on why a fan of "${artist}" might like them: ${names.join('; ')}.${describe(info)} Keep the names exactly as written. Do not start a sentence with the artist's name: begin with what their music is like.`;
+	const prompt = `For each of these artists, give one short sentence on why a fan of "${artist}" might like them: ${names.join('; ')}.${describe(info, background)} Keep the names exactly as written. Do not start a sentence with the artist's name: begin with what their music is like.`;
 	return parseArtists(await ask(ai, store, prompt, LIST_SCHEMA));
 }
 
@@ -98,4 +103,29 @@ export async function llmTaste(ai: Ai, store: KVNamespace, names: string[]): Pro
 	const prompt = `Describe the music taste of someone who likes these artists, in at most three sentences, addressed to "you": ${names.join('; ')}`;
 	const response = await ask(ai, store, prompt);
 	return typeof response === 'string' ? response.trim() : '';
+}
+
+const NAME_SCHEMA = {
+	type: 'object',
+	properties: { name: { type: 'string' } },
+	required: ['name']
+};
+
+/** The artist a misspelled name most likely means, or null. The caller checks that it exists. */
+export async function llmSpelling(
+	ai: Ai,
+	store: KVNamespace,
+	typed: string
+): Promise<string | null> {
+	const prompt = `A visitor typed this music artist's name, possibly with typos: ${JSON.stringify(typed)}. Reply with the correct spelling of the artist they most likely mean. If you are not sure, reply with exactly what they typed.`;
+	let response = await ask(ai, store, prompt, NAME_SCHEMA);
+	if (typeof response === 'string') {
+		try {
+			response = JSON.parse(response);
+		} catch {
+			return null;
+		}
+	}
+	const name = (response as { name?: unknown } | null | undefined)?.name;
+	return typeof name === 'string' && name.trim() ? name.trim().slice(0, 80) : null;
 }

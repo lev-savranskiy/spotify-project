@@ -9,20 +9,22 @@
 	let showAll = $state(false);
 </script>
 
-<section class="island">
+<section>
 	<h2>{title} <small>{bands.length}</small></h2>
 	<ul>
 		{#each showAll ? bands : bands.slice(0, PREVIEW) as band (band.id)}
 			<li>
 				{#if band.image}
-					<img src={band.image} alt="" width="40" height="40" loading="lazy" />
+					<img src={band.image} alt="" width="320" height="320" loading="lazy" />
 				{:else}
 					<span class="blank"></span>
 				{/if}
-				<a href={resolve('/artist/[id]', { id: band.id })}>{band.name}</a>
+				<a class="name" href={resolve('/artist/[id]', { id: band.id })}>{band.name}</a>
+				<small>
+					{'albums' in band && band.albums > 1 ? `${band.albums} albums` : 'Artist'}
+				</small>
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external link -->
-				<a class="spotify" href={band.url} target="_blank" rel="noreferrer">Spotify</a>
-				{#if 'albums' in band && band.albums > 1}<small>{band.albums} albums</small>{/if}
+				<a class="spotify" href={band.url} target="_blank" rel="noreferrer">Open in Spotify</a>
 			</li>
 		{/each}
 	</ul>
@@ -32,39 +34,85 @@
 </section>
 
 <style>
-	h2 {
-		margin-top: 0;
+	section {
+		margin-top: 2rem;
 	}
 
+	/* two cards across on phones, four on tablets, six on desktops */
 	ul {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.25rem;
+		margin: 0 -0.5rem 1rem;
 		padding: 0;
 		list-style: none;
 	}
 
 	li {
+		position: relative;
 		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		padding: 0.2rem 0;
+		flex-direction: column;
+		padding: 0.5rem;
+		border-radius: 0.5rem;
+		overflow-wrap: anywhere;
+	}
+
+	li:hover,
+	li:focus-within {
+		background: var(--hover);
 	}
 
 	img,
 	.blank {
-		flex: none;
-		width: 40px;
-		height: 40px;
+		width: 100%;
+		height: auto;
+		aspect-ratio: 1;
+		margin-bottom: 0.75rem;
 		border-radius: 50%;
 		object-fit: cover;
-		background: #ddd;
+		background: #333;
+		box-shadow: 0 8px 24px rgb(0 0 0 / 50%);
 	}
 
-	.spotify {
-		color: #777;
-		font-size: 0.75rem;
+	.name {
+		font-weight: 700;
+		text-decoration: none;
+	}
+
+	/* the whole card opens the artist */
+	.name::after {
+		content: '';
+		position: absolute;
+		inset: 0;
 	}
 
 	small {
-		color: #777;
+		color: var(--muted);
 		font-weight: normal;
+		font-size: 0.85rem;
+	}
+
+	.spotify {
+		position: relative;
+		align-self: start;
+		color: var(--muted);
+		font-size: 0.75rem;
+	}
+
+	@media (min-width: 768px) {
+		ul {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 0.5rem;
+		}
+
+		li {
+			padding: 0.75rem;
+		}
+	}
+
+	@media (min-width: 1280px) {
+		ul {
+			grid-template-columns: repeat(6, minmax(0, 1fr));
+		}
 	}
 </style>

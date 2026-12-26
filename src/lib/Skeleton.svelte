@@ -26,13 +26,13 @@
 	}
 
 	.label {
-		color: #666;
+		color: var(--muted);
 		font-size: 0.85rem;
 	}
 
 	.circle,
 	.line {
-		background: #e6e6ea;
+		background: var(--hover);
 		animation: pulse 1.2s ease-in-out infinite alternate;
 	}
 

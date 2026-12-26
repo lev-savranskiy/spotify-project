@@ -1,4 +1,7 @@
-/** Adds a picture to each band in the saved library, a batch at a time. Run once, locally. */
+/**
+ * Adds a picture to each band in the saved library, a batch at a time. Run once, locally.
+ * Uses Spotify's public embed lookup (oEmbed): no token, and not the Web API's quota.
+ */
 import type { Band, Library } from '#lib/types.ts';
 
 export interface Progress {
@@ -7,12 +10,7 @@ export interface Progress {
 	retryAfter?: number;
 }
 
-export async function addPictures(
-	library: Library,
-	token: string,
-	batch: number,
-	pause = 250
-): Promise<Progress> {
+export async function addPictures(library: Library, batch: number, pause = 250): Promise<Progress> {
 	// a band can be in both lists, so group the entries by ID
 	const missing = new Map<string, Band[]>();
 	for (const band of [...library.followed, ...library.fromAlbums]) {
@@ -22,21 +20,18 @@ export async function addPictures(
 
 	let done = 0;
 	for (const [id, entries] of [...missing].slice(0, batch)) {
-		const response = await fetch(`https://api.spotify.com/v1/artists/${id}`, {
-			headers: { Authorization: `Bearer ${token}` }
-		});
+		const query = new URLSearchParams({ url: `https://open.spotify.com/artist/${id}` });
+		const response = await fetch(`https://open.spotify.com/oembed?${query}`);
 		if (response.status === 429) {
 			const retryAfter = Number(response.headers.get('Retry-After')) || 30;
 			return { remaining: missing.size - done, retryAfter };
 		}
 		if (!response.ok && response.status !== 404) {
-			throw new Error(`Spotify artist failed: ${response.status}`);
+			throw new Error(`Spotify oEmbed failed: ${response.status}`);
 		}
-		const images = response.ok
-			? (await response.json<{ images?: { url: string }[] }>()).images
-			: undefined;
-		// largest first: the smallest is enough for a list
-		const image = images?.at(-1)?.url ?? '';
+		const image = response.ok
+			? ((await response.json<{ thumbnail_url?: string }>()).thumbnail_url ?? '')
+			: '';
 		for (const band of entries) band.image = image;
 		done++;
 		await new Promise((next) => setTimeout(next, pause));

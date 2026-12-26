@@ -29,6 +29,8 @@ export interface Suggestion extends Artist {
 	why?: string;
 	/** Lev already has this band. Set only when a visitor compares tastes. */
 	owned?: boolean;
+	/** Spotify could not be asked, so there is only a name and a search link. */
+	unchecked?: boolean;
 }
 
 /** One source's answer. Cached without the owner filter, which is applied when shown. */
